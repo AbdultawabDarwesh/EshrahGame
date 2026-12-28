@@ -118,9 +118,9 @@ jobs:
       - name: Patch Android System Bars & In-App Updater
         run: |
           python3 - << 'PYEOF'
-          import os, re, sys
+          import os, re, sys, textwrap
 
-          # 1) تجهيز FileProvider وصلاحية تثبيت التحديثات داخل AndroidManifest.xml
+          # 1) تجهيز FileProvider وصلاحيات التثبيت وخادم الهوتسبوت داخل AndroidManifest.xml
           xml_dir = "project/app/src/main/res/xml"
           os.makedirs(xml_dir, exist_ok=True)
           file_paths_xml = """<?xml version="1.0" encoding="utf-8"?>
@@ -133,16 +133,49 @@ jobs:
           with open(os.path.join(xml_dir, "ashrah_file_paths.xml"), "w", encoding="utf-8") as f:
               f.write("\n".join(line.strip() for line in file_paths_xml.strip().splitlines()) + "\n")
 
+          # 1.5) اكتشاف MainActivity واسم الحزمة لإنشاء AshrahLanServer و AshrahLanService
+          detected_target = None
+          detected_pkg = ""
+          for root_name in ["project/app/src/main/java", "project/app/src/main/kotlin"]:
+              if not os.path.isdir(root_name):
+                  continue
+              for dp, _, fns in os.walk(root_name):
+                  for fn in fns:
+                      if fn.endswith((".java", ".kt")):
+                          p = os.path.join(dp, fn)
+                          with open(p, "r", encoding="utf-8") as f:
+                              txt = f.read()
+                          if "loadUrl(" in txt:
+                              detected_target = p
+                              mpkg = re.search(r"^\s*package\s+([a-zA-Z0-9_.]+)", txt, re.MULTILINE)
+                              if mpkg:
+                                  detected_pkg = mpkg.group(1).strip()
+                              break
+                  if detected_target:
+                      break
+              if detected_target:
+                  break
+
           manifest_path = "project/app/src/main/AndroidManifest.xml"
           if os.path.exists(manifest_path):
               with open(manifest_path, "r", encoding="utf-8") as f:
                   mf = f.read()
-              if "android.permission.REQUEST_INSTALL_PACKAGES" not in mf:
-                  mf = mf.replace(
-                      "<application",
-                      '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n\n    <application',
-                      1,
-                  )
+              req_perms = [
+                  "android.permission.REQUEST_INSTALL_PACKAGES",
+                  "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+                  "android.permission.ACCESS_NETWORK_STATE",
+                  "android.permission.ACCESS_WIFI_STATE",
+                  "android.permission.CHANGE_WIFI_MULTICAST_STATE",
+                  "android.permission.FOREGROUND_SERVICE",
+                  "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+                  "android.permission.POST_NOTIFICATIONS",
+                  "android.permission.WAKE_LOCK",
+              ]
+              perm_lines = [f'    <uses-permission android:name="{p}" />' for p in req_perms if p not in mf]
+              if perm_lines:
+                  mf = mf.replace("<application", "\n".join(perm_lines) + "\n\n    <application", 1)
+              if "usesCleartextTraffic" not in mf:
+                  mf = mf.replace("<application", '<application android:usesCleartextTraffic="true"', 1)
               if "ashrah.fileprovider" not in mf:
                   provider_xml = """        <provider
                       android:name="androidx.core.content.FileProvider"
@@ -155,15 +188,1176 @@ jobs:
                   </provider>
               </application>"""
                   mf = mf.replace("</application>", provider_xml, 1)
+              if "AshrahLanService" not in mf:
+                  svc_name = f"{detected_pkg}.AshrahLanService" if detected_pkg else ".AshrahLanService"
+                  service_xml = (
+                      f'        <service\n'
+                      f'            android:name="{svc_name}"\n'
+                      f'            android:exported="false"\n'
+                      f'            android:foregroundServiceType="dataSync" />\n'
+                      f'    </application>'
+                  )
+                  mf = mf.replace("</application>", service_xml, 1)
               with open(manifest_path, "w", encoding="utf-8") as f:
                   f.write(mf)
-              print("✅ تم تحديث AndroidManifest.xml بصلاحية التثبيت وFileProvider.")
+              print("✅ تم تحديث AndroidManifest.xml بصلاحيات التثبيت والخادم المحلي وFileProvider.")
+
+          if detected_pkg:
+              lan_pkg_dir = os.path.join("project/app/src/main/java", *detected_pkg.split("."))
+              os.makedirs(lan_pkg_dir, exist_ok=True)
+              LAN_SERVER_SRC = textwrap.dedent(r"""
+              package __PKG_NAME__;
+
+              import android.content.Context;
+              import android.net.DhcpInfo;
+              import android.net.wifi.WifiManager;
+              import org.json.JSONArray;
+              import org.json.JSONObject;
+              import org.json.JSONTokener;
+
+              import java.io.BufferedInputStream;
+              import java.io.ByteArrayOutputStream;
+              import java.io.IOException;
+              import java.io.InputStream;
+              import java.io.OutputStream;
+              import java.net.DatagramPacket;
+              import java.net.DatagramSocket;
+              import java.net.HttpURLConnection;
+              import java.net.Inet4Address;
+              import java.net.InetAddress;
+              import java.net.InetSocketAddress;
+              import java.net.NetworkInterface;
+              import java.net.ServerSocket;
+              import java.net.Socket;
+              import java.net.SocketTimeoutException;
+              import java.net.URL;
+              import java.net.URLDecoder;
+              import java.nio.charset.StandardCharsets;
+              import java.util.ArrayList;
+              import java.util.Collections;
+              import java.util.Enumeration;
+              import java.util.HashMap;
+              import java.util.HashSet;
+              import java.util.Iterator;
+              import java.util.LinkedHashMap;
+              import java.util.List;
+              import java.util.Locale;
+              import java.util.Map;
+              import java.util.Set;
+              import java.util.concurrent.CopyOnWriteArrayList;
+              import java.util.concurrent.CountDownLatch;
+              import java.util.concurrent.ExecutorService;
+              import java.util.concurrent.Executors;
+              import java.util.concurrent.TimeUnit;
+              import java.util.zip.GZIPOutputStream;
+
+              public class AshrahLanServer {
+                  public static final int DEFAULT_HTTP_PORT = 8888;
+                  public static final int DISCOVERY_UDP_PORT = 8889;
+
+                  private static final Object LIFECYCLE_LOCK = new Object();
+                  private static final Object DB_LOCK = new Object();
+
+                  private static volatile boolean running = false;
+                  private static ServerSocket serverSocket = null;
+                  private static DatagramSocket udpSocket = null;
+                  private static ExecutorService httpPool = null;
+                  private static Thread acceptThread = null;
+                  private static Thread udpThread = null;
+                  private static Context appContext = null;
+
+                  private static int activePort = DEFAULT_HTTP_PORT;
+                  private static volatile String activeHostName = "";
+                  private static volatile String activeRoomPin = "";
+                  private static volatile int activePlayersCount = 1;
+
+                  private static byte[] cachedIndexRaw = null;
+                  private static byte[] cachedIndexGzip = null;
+
+                  private static JSONObject dbRoot = new JSONObject();
+                  private static long dbSeq = 1L;
+                  private static final CopyOnWriteArrayList<SseClient> sseClients = new CopyOnWriteArrayList<>();
+                  private static final Map<String, List<DisconnectOp>> onDisconnectMap = new HashMap<>();
+
+                  private static class SseClient {
+                      final String cid;
+                      final Socket socket;
+                      final OutputStream out;
+                      volatile boolean alive = true;
+
+                      SseClient(String cid, Socket socket, OutputStream out) {
+                          this.cid = cid;
+                          this.socket = socket;
+                          this.out = out;
+                      }
+                  }
+
+                  private static class DisconnectOp {
+                      final String path;
+                      final Object value;
+
+                      DisconnectOp(String path, Object value) {
+                          this.path = path;
+                          this.value = value;
+                      }
+                  }
+
+                  public static JSONObject start(Context ctx, String hostName, String roomPin) {
+                      JSONObject res = new JSONObject();
+                      synchronized (LIFECYCLE_LOCK) {
+                          try {
+                              appContext = ctx.getApplicationContext();
+                              String newPin = roomPin != null ? roomPin.trim() : "";
+                              boolean pinChanged = !newPin.isEmpty() && !newPin.equals(activeRoomPin);
+                              activeHostName = hostName != null ? hostName.trim() : "";
+                              activeRoomPin = newPin;
+                              activePlayersCount = 1;
+                              if (running && pinChanged) {
+                                  synchronized (DB_LOCK) {
+                                      dbRoot = new JSONObject();
+                                      dbSeq++;
+                                      onDisconnectMap.clear();
+                                  }
+                              }
+
+                              ensureIndexHtmlCached(appContext);
+
+                              if (!running) {
+                                  synchronized (DB_LOCK) {
+                                      dbRoot = new JSONObject();
+                                      dbSeq = 1L;
+                                      onDisconnectMap.clear();
+                                  }
+                                  sseClients.clear();
+
+                                  ServerSocket ss = null;
+                                  int boundPort = DEFAULT_HTTP_PORT;
+                                  for (int p = DEFAULT_HTTP_PORT; p <= DEFAULT_HTTP_PORT + 7; p++) {
+                                      try {
+                                          ServerSocket candidate = new ServerSocket();
+                                          candidate.setReuseAddress(true);
+                                          candidate.bind(new InetSocketAddress(p), 50);
+                                          ss = candidate;
+                                          boundPort = p;
+                                          break;
+                                      } catch (Exception ignored) {}
+                                  }
+                                  if (ss == null) {
+                                      res.put("ok", false);
+                                      res.put("error", "Could not bind local server port");
+                                      return res;
+                                  }
+
+                                  serverSocket = ss;
+                                  activePort = boundPort;
+                                  running = true;
+                                  httpPool = Executors.newCachedThreadPool();
+
+                                  acceptThread = new Thread(AshrahLanServer::acceptLoop, "AshrahLanAccept");
+                                  acceptThread.setDaemon(true);
+                                  acceptThread.start();
+
+                                  udpThread = new Thread(AshrahLanServer::udpDiscoveryLoop, "AshrahLanUdp");
+                                  udpThread.setDaemon(true);
+                                  udpThread.start();
+                              }
+
+                              String ip = getBestLanIp(appContext);
+                              String url = "http://" + (ip.isEmpty() ? "127.0.0.1" : ip) + ":" + activePort;
+                              res.put("ok", true);
+                              res.put("running", true);
+                              res.put("ip", ip);
+                              res.put("port", activePort);
+                              res.put("url", url);
+                              res.put("localUrl", "http://127.0.0.1:" + activePort);
+                              res.put("hostName", activeHostName);
+                              res.put("roomPin", activeRoomPin);
+                          } catch (Exception e) {
+                              try {
+                                  res.put("ok", false);
+                                  res.put("error", String.valueOf(e.getMessage()));
+                              } catch (Exception ignored) {}
+                          }
+                      }
+                      return res;
+                  }
+
+                  public static void updateMeta(String hostName, String roomPin, int playersCount) {
+                      if (hostName != null) activeHostName = hostName.trim();
+                      if (roomPin != null) activeRoomPin = roomPin.trim();
+                      if (playersCount >= 0) activePlayersCount = playersCount;
+                  }
+
+                  public static void stop() {
+                      synchronized (LIFECYCLE_LOCK) {
+                          running = false;
+                          activeRoomPin = "";
+                          activeHostName = "";
+                          for (SseClient c : sseClients) {
+                              c.alive = false;
+                              try { c.socket.close(); } catch (Exception ignored) {}
+                          }
+                          sseClients.clear();
+                          try { if (serverSocket != null) serverSocket.close(); } catch (Exception ignored) {}
+                          serverSocket = null;
+                          try { if (udpSocket != null) udpSocket.close(); } catch (Exception ignored) {}
+                          udpSocket = null;
+                          if (httpPool != null) {
+                              try { httpPool.shutdownNow(); } catch (Exception ignored) {}
+                              httpPool = null;
+                          }
+                          synchronized (DB_LOCK) {
+                              dbRoot = new JSONObject();
+                              dbSeq = 1L;
+                              onDisconnectMap.clear();
+                          }
+                      }
+                  }
+
+                  public static boolean isRunning() {
+                      return running;
+                  }
+
+                  public static JSONObject getStatusJson(Context ctx) {
+                      JSONObject info = new JSONObject();
+                      try {
+                          Context c = ctx != null ? ctx.getApplicationContext() : appContext;
+                          String ip = c != null ? getBestLanIp(c) : "";
+                          info.put("running", running);
+                          info.put("ip", ip);
+                          info.put("port", activePort);
+                          info.put("url", ip.isEmpty() ? ("http://127.0.0.1:" + activePort) : ("http://" + ip + ":" + activePort));
+                          info.put("localUrl", "http://127.0.0.1:" + activePort);
+                          info.put("hostName", activeHostName);
+                          info.put("roomPin", activeRoomPin);
+                          info.put("playersCount", activePlayersCount);
+                          info.put("serverTime", System.currentTimeMillis());
+                          info.put("seq", dbSeq);
+                      } catch (Exception ignored) {}
+                      return info;
+                  }
+
+                  private static void ensureIndexHtmlCached(Context ctx) {
+                      if (cachedIndexRaw != null && cachedIndexGzip != null) return;
+                      try (InputStream is = ctx.getAssets().open("index.html")) {
+                          ByteArrayOutputStream rawOut = new ByteArrayOutputStream();
+                          byte[] buf = new byte[16384];
+                          int n;
+                          while ((n = is.read(buf)) != -1) {
+                              rawOut.write(buf, 0, n);
+                          }
+                          cachedIndexRaw = rawOut.toByteArray();
+
+                          ByteArrayOutputStream gzOut = new ByteArrayOutputStream();
+                          try (GZIPOutputStream gz = new GZIPOutputStream(gzOut)) {
+                              gz.write(cachedIndexRaw);
+                          }
+                          cachedIndexGzip = gzOut.toByteArray();
+                      } catch (Exception ignored) {}
+                  }
+
+                  private static void acceptLoop() {
+                      while (running && serverSocket != null && !serverSocket.isClosed()) {
+                          try {
+                              final Socket client = serverSocket.accept();
+                              if (!running) {
+                                  try { client.close(); } catch (Exception ignored) {}
+                                  break;
+                              }
+                              ExecutorService pool = httpPool;
+                              if (pool != null && !pool.isShutdown()) {
+                                  pool.execute(() -> handleClient(client));
+                              } else {
+                                  try { client.close(); } catch (Exception ignored) {}
+                              }
+                          } catch (Exception e) {
+                              if (!running) break;
+                          }
+                      }
+                  }
+
+                  private static void handleClient(Socket socket) {
+                      boolean keepAliveForSse = false;
+                      try {
+                          socket.setTcpNoDelay(true);
+                          socket.setSoTimeout(15000);
+                          BufferedInputStream in = new BufferedInputStream(socket.getInputStream());
+                          OutputStream out = socket.getOutputStream();
+
+                          String requestLine = readLine(in);
+                          if (requestLine == null || requestLine.isEmpty()) return;
+                          String[] parts = requestLine.split(" ");
+                          if (parts.length < 2) return;
+
+                          String method = parts[0].toUpperCase(Locale.US);
+                          String rawTarget = parts[1];
+                          String path = rawTarget;
+                          String query = "";
+                          int qIdx = rawTarget.indexOf('?');
+                          if (qIdx >= 0) {
+                              path = rawTarget.substring(0, qIdx);
+                              query = rawTarget.substring(qIdx + 1);
+                          }
+
+                          Map<String, String> headers = new HashMap<>();
+                          String line;
+                          while ((line = readLine(in)) != null && !line.isEmpty()) {
+                              int colon = line.indexOf(':');
+                              if (colon > 0) {
+                                  headers.put(
+                                      line.substring(0, colon).trim().toLowerCase(Locale.US),
+                                      line.substring(colon + 1).trim()
+                                  );
+                              }
+                          }
+
+                          if ("OPTIONS".equals(method)) {
+                              writeResponse(out, 204, "text/plain", new byte[0], false);
+                              return;
+                          }
+
+                          if ("GET".equals(method) && "/api/events".equals(path)) {
+                              keepAliveForSse = true;
+                              String cid = getQueryParam(query, "cid");
+                              if (cid == null || cid.isEmpty()) {
+                                  cid = "c_" + System.nanoTime();
+                              }
+                              handleSseClient(socket, out, cid);
+                              return;
+                          }
+
+                          int contentLength = 0;
+                          if (headers.containsKey("content-length")) {
+                              try {
+                                  contentLength = Integer.parseInt(headers.get("content-length"));
+                              } catch (Exception ignored) {}
+                          }
+                          byte[] bodyBytes = new byte[0];
+                          if (contentLength > 0 && contentLength <= 4 * 1024 * 1024) {
+                              bodyBytes = readExact(in, contentLength);
+                          }
+                          String bodyStr = bodyBytes.length > 0 ? new String(bodyBytes, StandardCharsets.UTF_8) : "";
+
+                          if ("GET".equals(method) && ("/".equals(path) || "/index.html".equals(path))) {
+                              if (appContext != null) ensureIndexHtmlCached(appContext);
+                              if (cachedIndexRaw == null) {
+                                  writeJson(out, 500, "{\"error\":\"index.html unavailable\"}");
+                                  return;
+                              }
+                              String ae = headers.get("accept-encoding");
+                              boolean useGzip = (ae != null && ae.toLowerCase(Locale.US).contains("gzip") && cachedIndexGzip != null);
+                              writeResponse(
+                                  out,
+                                  200,
+                                  "text/html; charset=utf-8",
+                                  useGzip ? cachedIndexGzip : cachedIndexRaw,
+                                  useGzip
+                              );
+                              return;
+                          }
+
+                          if ("GET".equals(method) && "/api/info".equals(path)) {
+                              JSONObject info = getStatusJson(appContext);
+                              info.put("app", "ashrah");
+                              writeJson(out, 200, info.toString());
+                              return;
+                          }
+
+                          if ("POST".equals(method) && "/api/ondisconnect".equals(path)) {
+                              JSONObject req = new JSONObject(bodyStr);
+                              String cid = req.optString("cid", "");
+                              String opPath = normalizeDbPath(req.optString("path", ""));
+                              String opType = req.optString("op", "set");
+                              Object opVal = "remove".equals(opType) ? null : req.opt("value");
+                              if (!cid.isEmpty() && !opPath.isEmpty()) {
+                                  synchronized (DB_LOCK) {
+                                      List<DisconnectOp> ops = onDisconnectMap.get(cid);
+                                      if (ops == null) {
+                                          ops = new ArrayList<>();
+                                          onDisconnectMap.put(cid, ops);
+                                      }
+                                      Iterator<DisconnectOp> it = ops.iterator();
+                                      while (it.hasNext()) {
+                                          if (opPath.equals(it.next().path)) {
+                                              it.remove();
+                                          }
+                                      }
+                                      ops.add(new DisconnectOp(opPath, opVal));
+                                  }
+                              }
+                              writeJson(out, 200, "{\"ok\":true}");
+                              return;
+                          }
+
+                          if ("POST".equals(method) && "/api/cas".equals(path)) {
+                              JSONObject req = new JSONObject(bodyStr);
+                              String dbPath = normalizeDbPath(req.optString("path", ""));
+                              boolean hasSeq = req.has("expectedSeq") && !req.isNull("expectedSeq");
+                              long expectedSeq = hasSeq ? req.optLong("expectedSeq", -1L) : -1L;
+                              Object newVal = req.has("value") ? req.get("value") : JSONObject.NULL;
+                              JSONObject outObj = new JSONObject();
+                              String broadcastPath = null;
+                              long newSeq;
+                              synchronized (DB_LOCK) {
+                                  if (hasSeq && dbSeq != expectedSeq) {
+                                      outObj.put("committed", false);
+                                      outObj.put("seq", dbSeq);
+                                      outObj.put("value", getDbValueLocked(dbPath));
+                                      newSeq = dbSeq;
+                                  } else {
+                                      Object resolved = resolveServerTimestamps(newVal);
+                                      setDbValueLocked(dbPath, resolved);
+                                      dbSeq++;
+                                      newSeq = dbSeq;
+                                      broadcastPath = dbPath;
+                                      outObj.put("committed", true);
+                                      outObj.put("seq", newSeq);
+                                      outObj.put("value", getDbValueLocked(dbPath));
+                                  }
+                              }
+                              if (broadcastPath != null) {
+                                  broadcastSse(broadcastPath, newSeq);
+                              }
+                              writeJson(out, 200, outObj.toString());
+                              return;
+                          }
+
+                          if (path.startsWith("/api/db")) {
+                              String dbPath = normalizeDbPath(path.substring("/api/db".length()));
+                              if ("GET".equals(method)) {
+                                  String payload;
+                                  long curSeq;
+                                  synchronized (DB_LOCK) {
+                                      Object val = getDbValueLocked(dbPath);
+                                      payload = toJsonString(val);
+                                      curSeq = dbSeq;
+                                  }
+                                  if ("1".equals(getQueryParam(query, "meta"))) {
+                                      String wrapped = "{\"seq\":" + curSeq + ",\"serverTime\":" + System.currentTimeMillis() + ",\"value\":" + payload + "}";
+                                      writeJson(out, 200, wrapped);
+                                  } else {
+                                      writeJson(out, 200, payload);
+                                  }
+                                  return;
+                              }
+
+                              if ("PUT".equals(method)) {
+                                  Object parsed = parseAnyJson(bodyStr);
+                                  long newSeq;
+                                  synchronized (DB_LOCK) {
+                                      Object resolved = resolveServerTimestamps(parsed);
+                                      setDbValueLocked(dbPath, resolved);
+                                      dbSeq++;
+                                      newSeq = dbSeq;
+                                  }
+                                  broadcastSse(dbPath, newSeq);
+                                  writeJson(out, 200, "{\"ok\":true,\"seq\":" + newSeq + "}");
+                                  return;
+                              }
+
+                              if ("PATCH".equals(method)) {
+                                  Object parsed = parseAnyJson(bodyStr);
+                                  long newSeq;
+                                  synchronized (DB_LOCK) {
+                                      if (parsed instanceof JSONObject) {
+                                          JSONObject patch = (JSONObject) parsed;
+                                          Iterator<String> keys = patch.keys();
+                                          while (keys.hasNext()) {
+                                              String k = keys.next();
+                                              Object v = resolveServerTimestamps(patch.opt(k));
+                                              String targetPath = dbPath.isEmpty() ? normalizeDbPath(k) : (dbPath + "/" + normalizeDbPath(k));
+                                              setDbValueLocked(targetPath, v);
+                                          }
+                                      } else {
+                                          setDbValueLocked(dbPath, resolveServerTimestamps(parsed));
+                                      }
+                                      dbSeq++;
+                                      newSeq = dbSeq;
+                                  }
+                                  broadcastSse(dbPath, newSeq);
+                                  writeJson(out, 200, "{\"ok\":true,\"seq\":" + newSeq + "}");
+                                  return;
+                              }
+
+                              if ("DELETE".equals(method)) {
+                                  long newSeq;
+                                  synchronized (DB_LOCK) {
+                                      setDbValueLocked(dbPath, null);
+                                      dbSeq++;
+                                      newSeq = dbSeq;
+                                  }
+                                  broadcastSse(dbPath, newSeq);
+                                  writeJson(out, 200, "{\"ok\":true,\"seq\":" + newSeq + "}");
+                                  return;
+                              }
+                          }
+
+                          writeJson(out, 404, "{\"error\":\"not_found\"}");
+                      } catch (Exception ignored) {
+                      } finally {
+                          if (!keepAliveForSse) {
+                              try { socket.close(); } catch (Exception ignored) {}
+                          }
+                      }
+                  }
+
+                  private static void handleSseClient(Socket socket, OutputStream out, String cid) {
+                      SseClient client = new SseClient(cid, socket, out);
+                      try {
+                          socket.setSoTimeout(0);
+                          String hdr = "HTTP/1.1 200 OK\r\n"
+                              + "Content-Type: text/event-stream; charset=utf-8\r\n"
+                              + "Cache-Control: no-cache, no-store\r\n"
+                              + "Connection: keep-alive\r\n"
+                              + "Access-Control-Allow-Origin: *\r\n\r\n";
+                          out.write(hdr.getBytes(StandardCharsets.UTF_8));
+
+                          long curSeq;
+                          synchronized (DB_LOCK) {
+                              curSeq = dbSeq;
+                          }
+                          String hello = "event: hello\ndata: {\"seq\":" + curSeq + ",\"serverTime\":" + System.currentTimeMillis() + "}\n\n";
+                          out.write(hello.getBytes(StandardCharsets.UTF_8));
+                          out.flush();
+
+                          sseClients.add(client);
+
+                          while (running && client.alive && !socket.isClosed()) {
+                              Thread.sleep(10000);
+                              if (!running || !client.alive) break;
+                              synchronized (client) {
+                                  out.write(": ping\n\n".getBytes(StandardCharsets.UTF_8));
+                                  out.flush();
+                              }
+                          }
+                      } catch (Exception ignored) {
+                      } finally {
+                          client.alive = false;
+                          sseClients.remove(client);
+                          try { socket.close(); } catch (Exception ignored) {}
+                          runOnDisconnectForClient(cid);
+                      }
+                  }
+
+                  private static void runOnDisconnectForClient(String cid) {
+                      if (!running || cid == null || cid.isEmpty()) return;
+                      for (SseClient c : sseClients) {
+                          if (cid.equals(c.cid) && c.alive) return;
+                      }
+                      List<DisconnectOp> ops;
+                      long newSeq = -1L;
+                      List<String> touchedPaths = new ArrayList<>();
+                      synchronized (DB_LOCK) {
+                          ops = onDisconnectMap.remove(cid);
+                          if (ops != null && !ops.isEmpty()) {
+                              for (DisconnectOp op : ops) {
+                                  setDbValueLocked(op.path, resolveServerTimestamps(op.value));
+                                  touchedPaths.add(op.path);
+                              }
+                              dbSeq++;
+                              newSeq = dbSeq;
+                          }
+                      }
+                      if (newSeq > 0) {
+                          for (String tp : touchedPaths) {
+                              broadcastSse(tp, newSeq);
+                          }
+                      }
+                  }
+
+                  private static void broadcastSse(String path, long seq) {
+                      if (sseClients.isEmpty()) return;
+                      String safePath = path == null ? "" : path;
+                      String msg = "event: update\ndata: {\"path\":" + JSONObject.quote(safePath)
+                          + ",\"seq\":" + seq
+                          + ",\"ts\":" + System.currentTimeMillis() + "}\n\n";
+                      byte[] bytes = msg.getBytes(StandardCharsets.UTF_8);
+                      for (SseClient client : sseClients) {
+                          if (!client.alive) continue;
+                          try {
+                              synchronized (client) {
+                                  client.out.write(bytes);
+                                  client.out.flush();
+                              }
+                          } catch (Exception e) {
+                              client.alive = false;
+                              sseClients.remove(client);
+                              try { client.socket.close(); } catch (Exception ignored) {}
+                          }
+                      }
+                  }
+
+                  private static String normalizeDbPath(String raw) {
+                      if (raw == null) return "";
+                      String p = raw.trim();
+                      while (p.startsWith("/")) p = p.substring(1);
+                      while (p.endsWith("/")) p = p.substring(0, p.length() - 1);
+                      if (p.endsWith(".json")) p = p.substring(0, p.length() - 5);
+                      return p;
+                  }
+
+                  private static Object parseAnyJson(String text) {
+                      if (text == null) return JSONObject.NULL;
+                      String t = text.trim();
+                      if (t.isEmpty() || "null".equals(t)) return JSONObject.NULL;
+                      try {
+                          Object v = new JSONTokener(t).nextValue();
+                          return v == null ? JSONObject.NULL : v;
+                      } catch (Exception e) {
+                          return JSONObject.NULL;
+                      }
+                  }
+
+                  private static Object resolveServerTimestamps(Object val) {
+                      if (val == null || val == JSONObject.NULL) return null;
+                      if (val instanceof JSONObject) {
+                          JSONObject obj = (JSONObject) val;
+                          if (obj.length() == 1 && "timestamp".equals(obj.optString(".sv", ""))) {
+                              return System.currentTimeMillis();
+                          }
+                          JSONObject copy = new JSONObject();
+                          Iterator<String> it = obj.keys();
+                          while (it.hasNext()) {
+                              String k = it.next();
+                              Object rv = resolveServerTimestamps(obj.opt(k));
+                              if (rv != null) {
+                                  try { copy.put(k, rv); } catch (Exception ignored) {}
+                              }
+                          }
+                          return copy;
+                      }
+                      if (val instanceof JSONArray) {
+                          JSONArray arr = (JSONArray) val;
+                          JSONArray copy = new JSONArray();
+                          for (int i = 0; i < arr.length(); i++) {
+                              Object rv = resolveServerTimestamps(arr.opt(i));
+                              copy.put(rv == null ? JSONObject.NULL : rv);
+                          }
+                          return copy;
+                      }
+                      return val;
+                  }
+
+                  private static Object getDbValueLocked(String path) {
+                      if (path == null || path.isEmpty()) return dbRoot;
+                      String[] segs = path.split("/");
+                      Object cur = dbRoot;
+                      for (String seg : segs) {
+                          if (seg.isEmpty()) continue;
+                          if (cur instanceof JSONObject) {
+                              JSONObject o = (JSONObject) cur;
+                              if (!o.has(seg)) return JSONObject.NULL;
+                              cur = o.opt(seg);
+                          } else if (cur instanceof JSONArray) {
+                              try {
+                                  int idx = Integer.parseInt(seg);
+                                  JSONArray a = (JSONArray) cur;
+                                  if (idx < 0 || idx >= a.length()) return JSONObject.NULL;
+                                  cur = a.opt(idx);
+                              } catch (Exception e) {
+                                  return JSONObject.NULL;
+                              }
+                          } else {
+                              return JSONObject.NULL;
+                          }
+                      }
+                      return cur == null ? JSONObject.NULL : cur;
+                  }
+
+                  private static void setDbValueLocked(String path, Object val) {
+                      if (path == null || path.isEmpty()) {
+                          if (val instanceof JSONObject) {
+                              dbRoot = (JSONObject) val;
+                          } else {
+                              dbRoot = new JSONObject();
+                          }
+                          return;
+                      }
+                      String[] segs = path.split("/");
+                      JSONObject cur = dbRoot;
+                      for (int i = 0; i < segs.length - 1; i++) {
+                          String seg = segs[i];
+                          if (seg.isEmpty()) continue;
+                          Object next = cur.opt(seg);
+                          if (!(next instanceof JSONObject)) {
+                              if (val == null || val == JSONObject.NULL) return;
+                              JSONObject created = new JSONObject();
+                              if (next instanceof JSONArray) {
+                                  JSONArray a = (JSONArray) next;
+                                  for (int ai = 0; ai < a.length(); ai++) {
+                                      Object item = a.opt(ai);
+                                      if (item != null && item != JSONObject.NULL) {
+                                          try { created.put(String.valueOf(ai), item); } catch (Exception ignored) {}
+                                      }
+                                  }
+                              }
+                              try { cur.put(seg, created); } catch (Exception ignored) {}
+                              next = created;
+                          }
+                          cur = (JSONObject) next;
+                      }
+                      String last = segs[segs.length - 1];
+                      if (val == null || val == JSONObject.NULL) {
+                          cur.remove(last);
+                      } else {
+                          try { cur.put(last, val); } catch (Exception ignored) {}
+                      }
+                  }
+
+                  private static String toJsonString(Object val) {
+                      if (val == null || val == JSONObject.NULL) return "null";
+                      if (val instanceof JSONObject) return ((JSONObject) val).toString();
+                      if (val instanceof JSONArray) return ((JSONArray) val).toString();
+                      if (val instanceof String) return JSONObject.quote((String) val);
+                      if (val instanceof Boolean || val instanceof Number) return String.valueOf(val);
+                      return JSONObject.quote(String.valueOf(val));
+                  }
+
+                  private static void writeJson(OutputStream out, int code, String json) throws IOException {
+                      writeResponse(out, code, "application/json; charset=utf-8", json.getBytes(StandardCharsets.UTF_8), false);
+                  }
+
+                  private static void writeResponse(OutputStream out, int code, String contentType, byte[] body, boolean isGzip) throws IOException {
+                      String status = (code == 200) ? "OK" : (code == 204 ? "No Content" : (code == 404 ? "Not Found" : "Error"));
+                      StringBuilder sb = new StringBuilder();
+                      sb.append("HTTP/1.1 ").append(code).append(" ").append(status).append("\r\n");
+                      sb.append("Content-Type: ").append(contentType).append("\r\n");
+                      sb.append("Content-Length: ").append(body.length).append("\r\n");
+                      if (isGzip) sb.append("Content-Encoding: gzip\r\n");
+                      sb.append("Cache-Control: no-store, no-cache, must-revalidate\r\n");
+                      sb.append("Access-Control-Allow-Origin: *\r\n");
+                      sb.append("Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS\r\n");
+                      sb.append("Access-Control-Allow-Headers: Content-Type, Cache-Control\r\n");
+                      sb.append("Connection: close\r\n\r\n");
+                      out.write(sb.toString().getBytes(StandardCharsets.UTF_8));
+                      if (body.length > 0) {
+                          out.write(body);
+                      }
+                      out.flush();
+                  }
+
+                  private static String readLine(InputStream in) throws IOException {
+                      ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                      int b;
+                      boolean gotAny = false;
+                      while ((b = in.read()) != -1) {
+                          gotAny = true;
+                          if (b == '\n') break;
+                          if (b != '\r') baos.write(b);
+                          if (baos.size() > 8192) break;
+                      }
+                      if (!gotAny && baos.size() == 0) return null;
+                      return baos.toString("UTF-8");
+                  }
+
+                  private static byte[] readExact(InputStream in, int length) throws IOException {
+                      byte[] buf = new byte[length];
+                      int offset = 0;
+                      while (offset < length) {
+                          int r = in.read(buf, offset, length - offset);
+                          if (r == -1) break;
+                          offset += r;
+                      }
+                      if (offset == length) return buf;
+                      byte[] slim = new byte[offset];
+                      System.arraycopy(buf, 0, slim, 0, offset);
+                      return slim;
+                  }
+
+                  private static String getQueryParam(String query, String key) {
+                      if (query == null || query.isEmpty()) return null;
+                      for (String pair : query.split("&")) {
+                          int eq = pair.indexOf('=');
+                          String k = eq >= 0 ? pair.substring(0, eq) : pair;
+                          if (key.equals(k)) {
+                              String v = eq >= 0 ? pair.substring(eq + 1) : "";
+                              try { return URLDecoder.decode(v, "UTF-8"); } catch (Exception e) { return v; }
+                          }
+                      }
+                      return null;
+                  }
+
+                  private static void udpDiscoveryLoop() {
+                      try {
+                          DatagramSocket ds = new DatagramSocket(null);
+                          ds.setReuseAddress(true);
+                          ds.setBroadcast(true);
+                          ds.bind(new InetSocketAddress(DISCOVERY_UDP_PORT));
+                          ds.setSoTimeout(2500);
+                          udpSocket = ds;
+
+                          byte[] rxBuf = new byte[512];
+                          while (running && !ds.isClosed()) {
+                              try {
+                                  DatagramPacket pkt = new DatagramPacket(rxBuf, rxBuf.length);
+                                  ds.receive(pkt);
+                                  String msg = new String(pkt.getData(), 0, pkt.getLength(), StandardCharsets.UTF_8).trim();
+                                  if (msg.startsWith("ASHRAH_DISCOVER")) {
+                                      byte[] reply = buildDiscoveryBeaconBytes();
+                                      if (reply != null) {
+                                          DatagramPacket resp = new DatagramPacket(reply, reply.length, pkt.getAddress(), pkt.getPort());
+                                          ds.send(resp);
+                                      }
+                                  }
+                              } catch (SocketTimeoutException timeout) {
+                                  if (running && !activeRoomPin.isEmpty()) {
+                                      sendUdpBeacon(ds);
+                                  }
+                              } catch (Exception e) {
+                                  if (!running) break;
+                              }
+                          }
+                      } catch (Exception ignored) {
+                      } finally {
+                          try { if (udpSocket != null) udpSocket.close(); } catch (Exception ignored) {}
+                          udpSocket = null;
+                      }
+                  }
+
+                  private static byte[] buildDiscoveryBeaconBytes() {
+                      try {
+                          JSONObject info = getStatusJson(appContext);
+                          info.put("app", "ashrah");
+                          String payload = "ASHRAH_HOST|" + info.toString();
+                          return payload.getBytes(StandardCharsets.UTF_8);
+                      } catch (Exception e) {
+                          return null;
+                      }
+                  }
+
+                  private static void sendUdpBeacon(DatagramSocket ds) {
+                      try {
+                          byte[] data = buildDiscoveryBeaconBytes();
+                          if (data == null) return;
+                          Set<String> targets = new HashSet<>();
+                          targets.add("255.255.255.255");
+                          String ip = getBestLanIp(appContext);
+                          int lastDot = ip.lastIndexOf('.');
+                          if (lastDot > 0) {
+                              targets.add(ip.substring(0, lastDot) + ".255");
+                          }
+                          for (String t : targets) {
+                              try {
+                                  InetAddress addr = InetAddress.getByName(t);
+                                  ds.send(new DatagramPacket(data, data.length, addr, DISCOVERY_UDP_PORT));
+                              } catch (Exception ignored) {}
+                          }
+                      } catch (Exception ignored) {}
+                  }
+
+                  public static String getBestLanIp(Context ctx) {
+                      String bestHotspot = "";
+                      String bestWifi = "";
+                      String bestPrivate = "";
+                      try {
+                          Enumeration<NetworkInterface> nis = NetworkInterface.getNetworkInterfaces();
+                          while (nis != null && nis.hasMoreElements()) {
+                              NetworkInterface ni = nis.nextElement();
+                              if (ni == null || !ni.isUp() || ni.isLoopback()) continue;
+                              String name = ni.getName() != null ? ni.getName().toLowerCase(Locale.US) : "";
+                              if (name.startsWith("rmnet") || name.startsWith("ccmni") || name.startsWith("tun") || name.startsWith("ppp") || name.startsWith("dummy")) {
+                                  continue;
+                              }
+                              Enumeration<InetAddress> addrs = ni.getInetAddresses();
+                              while (addrs.hasMoreElements()) {
+                                  InetAddress addr = addrs.nextElement();
+                                  if (!(addr instanceof Inet4Address) || addr.isLoopbackAddress()) continue;
+                                  String ip = addr.getHostAddress();
+                                  if (ip == null || ip.startsWith("169.254.") || ip.startsWith("127.")) continue;
+                                  boolean isPrivate = ip.startsWith("192.168.") || ip.startsWith("10.") || ip.startsWith("172.");
+                                  if (!isPrivate) continue;
+
+                                  boolean looksHotspot = name.contains("ap") || name.contains("softap") || name.contains("swlan")
+                                      || name.contains("tether") || name.contains("rndis")
+                                      || ip.startsWith("192.168.43.") || ip.startsWith("192.168.137.") || ip.startsWith("192.168.49.");
+                                  if (looksHotspot && bestHotspot.isEmpty()) {
+                                      bestHotspot = ip;
+                                  } else if (name.startsWith("wlan") && bestWifi.isEmpty()) {
+                                      bestWifi = ip;
+                                  } else if (bestPrivate.isEmpty()) {
+                                      bestPrivate = ip;
+                                  }
+                              }
+                          }
+                      } catch (Exception ignored) {}
+
+                      if (!bestHotspot.isEmpty()) return bestHotspot;
+                      if (!bestWifi.isEmpty()) return bestWifi;
+                      if (!bestPrivate.isEmpty()) return bestPrivate;
+                      return "";
+                  }
+
+                  public static String getWifiGatewayIp(Context ctx) {
+                      try {
+                          if (ctx == null) return "";
+                          WifiManager wm = (WifiManager) ctx.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                          if (wm != null) {
+                              DhcpInfo dhcp = wm.getDhcpInfo();
+                              if (dhcp != null && dhcp.gateway != 0) {
+                                  int gw = dhcp.gateway;
+                                  return (gw & 0xFF) + "." + ((gw >> 8) & 0xFF) + "." + ((gw >> 16) & 0xFF) + "." + ((gw >> 24) & 0xFF);
+                              }
+                          }
+                      } catch (Exception ignored) {}
+                      return "";
+                  }
+
+                  public static JSONArray discoverLanRooms(Context ctx, int timeoutMs) {
+                      final Map<String, JSONObject> found = Collections.synchronizedMap(new LinkedHashMap<>());
+                      final Set<String> candidateIps = new HashSet<>();
+
+                      String gw = getWifiGatewayIp(ctx);
+                      if (gw != null && !gw.isEmpty() && !"0.0.0.0".equals(gw)) {
+                          candidateIps.add(gw);
+                      }
+                      String myIp = getBestLanIp(ctx);
+                      if (myIp != null && !myIp.isEmpty()) {
+                          int dot = myIp.lastIndexOf('.');
+                          if (dot > 0) {
+                              candidateIps.add(myIp.substring(0, dot) + ".1");
+                          }
+                      }
+                      candidateIps.add("192.168.43.1");
+                      candidateIps.add("192.168.137.1");
+                      candidateIps.add("192.168.49.1");
+                      candidateIps.add("192.168.1.1");
+                      candidateIps.add("10.0.0.1");
+                      if (running) {
+                          candidateIps.add("127.0.0.1");
+                      }
+
+                      final ExecutorService pool = Executors.newCachedThreadPool();
+                      final CountDownLatch latch = new CountDownLatch(candidateIps.size() + 1);
+
+                      for (final String ip : candidateIps) {
+                          pool.execute(() -> {
+                              HttpURLConnection conn = null;
+                              try {
+                                  URL u = new URL("http://" + ip + ":" + DEFAULT_HTTP_PORT + "/api/info");
+                                  conn = (HttpURLConnection) u.openConnection();
+                                  conn.setConnectTimeout(550);
+                                  conn.setReadTimeout(550);
+                                  conn.setRequestMethod("GET");
+                                  if (conn.getResponseCode() == 200) {
+                                      ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                                      try (InputStream is = conn.getInputStream()) {
+                                          byte[] b = new byte[1024];
+                                          int r;
+                                          while ((r = is.read(b)) != -1) baos.write(b, 0, r);
+                                      }
+                                      JSONObject info = new JSONObject(baos.toString("UTF-8"));
+                                      if ("ashrah".equals(info.optString("app", "")) && info.optBoolean("running", false)) {
+                                          String url = "http://" + ip + ":" + info.optInt("port", DEFAULT_HTTP_PORT);
+                                          info.put("url", url);
+                                          info.put("ip", ip);
+                                          found.put(url, info);
+                                      }
+                                  }
+                              } catch (Exception ignored) {
+                              } finally {
+                                  if (conn != null) conn.disconnect();
+                                  latch.countDown();
+                              }
+                          });
+                      }
+
+                      pool.execute(() -> {
+                          DatagramSocket ds = null;
+                          try {
+                              ds = new DatagramSocket();
+                              ds.setBroadcast(true);
+                              ds.setSoTimeout(350);
+                              byte[] req = "ASHRAH_DISCOVER".getBytes(StandardCharsets.UTF_8);
+
+                              Set<String> bcastTargets = new HashSet<>();
+                              bcastTargets.add("255.255.255.255");
+                              if (gw != null && !gw.isEmpty()) bcastTargets.add(gw);
+                              if (myIp != null && myIp.lastIndexOf('.') > 0) {
+                                  bcastTargets.add(myIp.substring(0, myIp.lastIndexOf('.')) + ".255");
+                              }
+                              for (String bt : bcastTargets) {
+                                  try {
+                                      ds.send(new DatagramPacket(req, req.length, InetAddress.getByName(bt), DISCOVERY_UDP_PORT));
+                                  } catch (Exception ignored) {}
+                              }
+
+                              long deadline = System.currentTimeMillis() + Math.max(400, Math.min(timeoutMs, 1500));
+                              byte[] rx = new byte[1024];
+                              while (System.currentTimeMillis() < deadline) {
+                                  try {
+                                      DatagramPacket pkt = new DatagramPacket(rx, rx.length);
+                                      ds.receive(pkt);
+                                      String txt = new String(pkt.getData(), 0, pkt.getLength(), StandardCharsets.UTF_8).trim();
+                                      if (txt.startsWith("ASHRAH_HOST|")) {
+                                          JSONObject info = new JSONObject(txt.substring("ASHRAH_HOST|".length()));
+                                          String srcIp = pkt.getAddress() != null ? pkt.getAddress().getHostAddress() : info.optString("ip", "");
+                                          if (srcIp != null && !srcIp.isEmpty()) {
+                                              int p = info.optInt("port", DEFAULT_HTTP_PORT);
+                                              String url = "http://" + srcIp + ":" + p;
+                                              info.put("ip", srcIp);
+                                              info.put("url", url);
+                                              found.put(url, info);
+                                          }
+                                      }
+                                  } catch (SocketTimeoutException ignored) {
+                                  }
+                              }
+                          } catch (Exception ignored) {
+                          } finally {
+                              if (ds != null) ds.close();
+                              latch.countDown();
+                          }
+                      });
+
+                      try {
+                          latch.await(Math.max(700, Math.min(timeoutMs + 300, 1800)), TimeUnit.MILLISECONDS);
+                      } catch (Exception ignored) {}
+                      pool.shutdownNow();
+
+                      JSONArray arr = new JSONArray();
+                      synchronized (found) {
+                          for (JSONObject item : found.values()) {
+                              arr.put(item);
+                          }
+                      }
+                      return arr;
+                  }
+              }
+              """).lstrip("\n")
+              LAN_SERVICE_SRC = textwrap.dedent(r"""
+              package __PKG_NAME__;
+
+              import android.app.Notification;
+              import android.app.NotificationChannel;
+              import android.app.NotificationManager;
+              import android.app.PendingIntent;
+              import android.app.Service;
+              import android.content.Context;
+              import android.content.Intent;
+              import android.os.Build;
+              import android.os.IBinder;
+              import android.os.PowerManager;
+
+              import java.lang.reflect.Method;
+
+              public class AshrahLanService extends Service {
+                  private static final String CHANNEL_ID = "ashrah_lan_hotspot";
+                  private static final int NOTIF_ID = 38088;
+                  private PowerManager.WakeLock wakeLock = null;
+
+                  @Override
+                  public IBinder onBind(Intent intent) {
+                      return null;
+                  }
+
+                  @Override
+                  public int onStartCommand(Intent intent, int flags, int startId) {
+                      String roomPin = intent != null ? intent.getStringExtra("roomPin") : "";
+                      startForegroundCompat(roomPin);
+                      acquireWakeLock();
+                      return START_NOT_STICKY;
+                  }
+
+                  private void startForegroundCompat(String roomPin) {
+                      try {
+                          NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                          if (Build.VERSION.SDK_INT >= 26 && nm != null) {
+                              NotificationChannel ch = new NotificationChannel(
+                                  CHANNEL_ID,
+                                  "Hotspot Offline Room Server",
+                                  NotificationManager.IMPORTANCE_LOW
+                              );
+                              ch.setDescription("Keeps local Ashrah hotspot game server active");
+                              nm.createNotificationChannel(ch);
+                          }
+
+                          Notification.Builder nb = (Build.VERSION.SDK_INT >= 26)
+                              ? new Notification.Builder(this, CHANNEL_ID)
+                              : new Notification.Builder(this);
+
+                          String contentText = (roomPin != null && !roomPin.isEmpty())
+                              ? ("غرفة الهوتسبوت #" + roomPin + " تعمل الآن")
+                              : "خادم غرفة عشرة المحلي يعمل الآن";
+
+                          nb.setContentTitle("عشرة — لعب أوفلاين (هوتسبوت)")
+                            .setContentText(contentText)
+                            .setSmallIcon(getApplicationInfo().icon != 0 ? getApplicationInfo().icon : android.R.drawable.ic_menu_share)
+                            .setOngoing(true);
+
+                          try {
+                              Intent launchIntent = getPackageManager().getLaunchIntentForPackage(getPackageName());
+                              if (launchIntent != null) {
+                                  int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+                                  if (Build.VERSION.SDK_INT >= 23) {
+                                      piFlags |= PendingIntent.FLAG_IMMUTABLE;
+                                  }
+                                  PendingIntent pi = PendingIntent.getActivity(this, 0, launchIntent, piFlags);
+                                  nb.setContentIntent(pi);
+                              }
+                          } catch (Exception ignored) {}
+
+                          Notification notif = nb.build();
+                          if (Build.VERSION.SDK_INT >= 29) {
+                              try {
+                                  Method m = Service.class.getMethod("startForeground", int.class, Notification.class, int.class);
+                                  m.invoke(this, NOTIF_ID, notif, 1);
+                                  return;
+                              } catch (Exception ignored) {}
+                          }
+                          startForeground(NOTIF_ID, notif);
+                      } catch (Exception ignored) {}
+                  }
+
+                  private void acquireWakeLock() {
+                      try {
+                          if (wakeLock == null) {
+                              PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                              if (pm != null) {
+                                  wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Ashrah:LanServerLock");
+                                  wakeLock.setReferenceCounted(false);
+                              }
+                          }
+                          if (wakeLock != null && !wakeLock.isHeld()) {
+                              wakeLock.acquire(4L * 60L * 60L * 1000L);
+                          }
+                      } catch (Exception ignored) {}
+                  }
+
+                  private void releaseWakeLock() {
+                      try {
+                          if (wakeLock != null && wakeLock.isHeld()) {
+                              wakeLock.release();
+                          }
+                      } catch (Exception ignored) {}
+                  }
+
+                  @Override
+                  public void onTaskRemoved(Intent rootIntent) {
+                      AshrahLanServer.stop();
+                      releaseWakeLock();
+                      stopSelf();
+                      super.onTaskRemoved(rootIntent);
+                  }
+
+                  @Override
+                  public void onDestroy() {
+                      releaseWakeLock();
+                      try { stopForeground(true); } catch (Exception ignored) {}
+                      super.onDestroy();
+                  }
+              }
+              """).lstrip("\n")
+              with open(os.path.join(lan_pkg_dir, "AshrahLanServer.java"), "w", encoding="utf-8") as f:
+                  f.write(LAN_SERVER_SRC.replace("__PKG_NAME__", detected_pkg))
+              with open(os.path.join(lan_pkg_dir, "AshrahLanService.java"), "w", encoding="utf-8") as f:
+                  f.write(LAN_SERVICE_SRC.replace("__PKG_NAME__", detected_pkg))
+              print(f"✅ تم إنشاء AshrahLanServer.java و AshrahLanService.java في {lan_pkg_dir}")
 
           # 2) حقن جسر الأشرطة + محمّل التحديث الداخلي مع شريط التقدم في MainActivity
-          MARKER = "ASHRAH_SYSTEM_BARS_BRIDGE_V4"
+          MARKER = "ASHRAH_SYSTEM_BARS_BRIDGE_V5"
 
           JAVA_HELPERS = r"""
-              /* ASHRAH_SYSTEM_BARS_BRIDGE_V4 */
+              /* ASHRAH_SYSTEM_BARS_BRIDGE_V5 */
               private android.webkit.WebView ashrahWebView;
               private android.view.View ashrahStatusBarBg;
               private android.view.View ashrahNavBarBg;
@@ -179,6 +1373,14 @@ jobs:
                       setupAshrahEdgeToEdgeIfNeeded();
                       applyAshrahBarColors("#faf2db", "#f0eadc", true);
                       if (webView != null) {
+                          try {
+                              android.webkit.WebSettings ws = webView.getSettings();
+                              if (android.os.Build.VERSION.SDK_INT >= 21) {
+                                  ws.setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+                              }
+                              ws.setAllowFileAccessFromFileURLs(true);
+                              ws.setAllowUniversalAccessFromFileURLs(true);
+                          } catch (Exception ignored) {}
                           webView.addJavascriptInterface(new AshrahSystemBarsBridge(), "AshrahSystemBars");
                       }
                   } catch (Exception ignored) {}
@@ -528,6 +1730,119 @@ jobs:
                   }
 
                   @android.webkit.JavascriptInterface
+                  public void setKeepScreenOn(final boolean keepOn) {
+                      runOnUiThread(() -> {
+                          try {
+                              if (getWindow() == null) return;
+                              if (keepOn) {
+                                  getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                              } else {
+                                  getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                              }
+                          } catch (Exception ignored) {}
+                      });
+                  }
+
+                  @android.webkit.JavascriptInterface
+                  public boolean isIgnoringBatteryOptimizations() {
+                      try {
+                          if (android.os.Build.VERSION.SDK_INT < 23) return true;
+                          android.os.PowerManager pm = (android.os.PowerManager) getSystemService(android.content.Context.POWER_SERVICE);
+                          return pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+                      } catch (Exception ignored) {
+                          return true;
+                      }
+                  }
+
+                  @android.webkit.JavascriptInterface
+                  public void requestIgnoreBatteryOptimizations() {
+                      runOnUiThread(() -> {
+                          try {
+                              if (android.os.Build.VERSION.SDK_INT < 23) return;
+                              android.os.PowerManager pm = (android.os.PowerManager) getSystemService(android.content.Context.POWER_SERVICE);
+                              if (pm != null && pm.isIgnoringBatteryOptimizations(getPackageName())) return;
+                              android.content.Intent intent = new android.content.Intent(
+                                  android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                  android.net.Uri.parse("package:" + getPackageName())
+                              );
+                              intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+                              startActivity(intent);
+                          } catch (Exception ignored) {}
+                      });
+                  }
+
+                  @android.webkit.JavascriptInterface
+                  public boolean isNativeLanSupported() {
+                      return true;
+                  }
+
+                  @android.webkit.JavascriptInterface
+                  public String startLanServer(final String hostName, final String roomPin) {
+                      try {
+                          org.json.JSONObject res = AshrahLanServer.start(getApplicationContext(), hostName, roomPin);
+                          if (res.optBoolean("ok", false)) {
+                              try {
+                                  android.content.Intent svc = new android.content.Intent(getApplicationContext(), AshrahLanService.class);
+                                  svc.putExtra("roomPin", roomPin != null ? roomPin : "");
+                                  if (android.os.Build.VERSION.SDK_INT >= 26) {
+                                      startForegroundService(svc);
+                                  } else {
+                                      startService(svc);
+                                  }
+                              } catch (Exception ignored) {}
+                          }
+                          return res.toString();
+                      } catch (Exception e) {
+                          return "{\"ok\":false,\"error\":" + org.json.JSONObject.quote(String.valueOf(e.getMessage())) + "}";
+                      }
+                  }
+
+                  @android.webkit.JavascriptInterface
+                  public void updateLanRoomMeta(final String hostName, final String roomPin, final int playersCount) {
+                      try {
+                          AshrahLanServer.updateMeta(hostName, roomPin, playersCount);
+                      } catch (Exception ignored) {}
+                  }
+
+                  @android.webkit.JavascriptInterface
+                  public void stopLanServer() {
+                      try {
+                          AshrahLanServer.stop();
+                          stopService(new android.content.Intent(getApplicationContext(), AshrahLanService.class));
+                      } catch (Exception ignored) {}
+                  }
+
+                  @android.webkit.JavascriptInterface
+                  public String getLanServerInfo() {
+                      try {
+                          return AshrahLanServer.getStatusJson(getApplicationContext()).toString();
+                      } catch (Exception ignored) {
+                          return "{\"running\":false}";
+                      }
+                  }
+
+                  @android.webkit.JavascriptInterface
+                  public String getWifiGatewayIp() {
+                      try {
+                          return AshrahLanServer.getWifiGatewayIp(getApplicationContext());
+                      } catch (Exception ignored) {
+                          return "";
+                      }
+                  }
+
+                  @android.webkit.JavascriptInterface
+                  public void discoverLanRooms() {
+                      new Thread(() -> {
+                          try {
+                              org.json.JSONArray arr = AshrahLanServer.discoverLanRooms(getApplicationContext(), 1000);
+                              notifyAshrahWeb("if(window.__ashrahOnLanRoomsFound)window.__ashrahOnLanRoomsFound(" + org.json.JSONObject.quote(arr.toString()) + ");");
+                          } catch (Exception ignored) {
+                              notifyAshrahWeb("if(window.__ashrahOnLanRoomsFound)window.__ashrahOnLanRoomsFound('[]');");
+                          }
+                      }).start();
+                  }
+
+                  @android.webkit.JavascriptInterface
                   public String getAppVersionName() {
                       try {
                           android.content.pm.PackageInfo pInfo = getPackageManager().getPackageInfo(getPackageName(), 0);
@@ -540,7 +1855,7 @@ jobs:
           """
 
           KOTLIN_HELPERS = r"""
-              /* ASHRAH_SYSTEM_BARS_BRIDGE_V4 */
+              /* ASHRAH_SYSTEM_BARS_BRIDGE_V5 */
               private var ashrahWebView: android.webkit.WebView? = null
               private var ashrahStatusBarBg: android.view.View? = null
               private var ashrahNavBarBg: android.view.View? = null
@@ -555,6 +1870,18 @@ jobs:
                       this.ashrahWebView = webView
                       setupAshrahEdgeToEdgeIfNeeded()
                       applyAshrahBarColors("#faf2db", "#f0eadc", true)
+                      try {
+                          val ws = webView?.settings
+                          if (ws != null) {
+                              if (android.os.Build.VERSION.SDK_INT >= 21) {
+                                  ws.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                              }
+                              @Suppress("DEPRECATION")
+                              ws.allowFileAccessFromFileURLs = true
+                              @Suppress("DEPRECATION")
+                              ws.allowUniversalAccessFromFileURLs = true
+                          }
+                      } catch (_: Exception) {}
                       webView?.addJavascriptInterface(AshrahSystemBarsBridge(), "AshrahSystemBars")
                   } catch (_: Exception) {}
               }
@@ -886,6 +2213,119 @@ jobs:
                       } catch (_: Exception) {
                           0
                       }
+                  }
+
+                  @android.webkit.JavascriptInterface
+                  fun setKeepScreenOn(keepOn: Boolean) {
+                      runOnUiThread {
+                          try {
+                              val w = window ?: return@runOnUiThread
+                              if (keepOn) {
+                                  w.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                              } else {
+                                  w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                              }
+                          } catch (_: Exception) {}
+                      }
+                  }
+
+                  @android.webkit.JavascriptInterface
+                  fun isIgnoringBatteryOptimizations(): Boolean {
+                      return try {
+                          if (android.os.Build.VERSION.SDK_INT < 23) return true
+                          val pm = getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
+                          pm != null && pm.isIgnoringBatteryOptimizations(packageName)
+                      } catch (_: Exception) {
+                          true
+                      }
+                  }
+
+                  @android.webkit.JavascriptInterface
+                  fun requestIgnoreBatteryOptimizations() {
+                      runOnUiThread {
+                          try {
+                              if (android.os.Build.VERSION.SDK_INT < 23) return@runOnUiThread
+                              val pm = getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
+                              if (pm != null && pm.isIgnoringBatteryOptimizations(packageName)) return@runOnUiThread
+                              val intent = android.content.Intent(
+                                  android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                  android.net.Uri.parse("package:$packageName")
+                              )
+                              intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                              startActivity(intent)
+                          } catch (_: Exception) {}
+                      }
+                  }
+
+                  @android.webkit.JavascriptInterface
+                  fun isNativeLanSupported(): Boolean {
+                      return true
+                  }
+
+                  @android.webkit.JavascriptInterface
+                  fun startLanServer(hostName: String?, roomPin: String?): String {
+                      return try {
+                          val res = AshrahLanServer.start(applicationContext, hostName ?: "", roomPin ?: "")
+                          if (res.optBoolean("ok", false)) {
+                              try {
+                                  val svc = android.content.Intent(applicationContext, AshrahLanService::class.java)
+                                  svc.putExtra("roomPin", roomPin ?: "")
+                                  if (android.os.Build.VERSION.SDK_INT >= 26) {
+                                      startForegroundService(svc)
+                                  } else {
+                                      startService(svc)
+                                  }
+                              } catch (_: Exception) {}
+                          }
+                          res.toString()
+                      } catch (e: Exception) {
+                          "{\"ok\":false,\"error\":" + org.json.JSONObject.quote(e.message ?: "error") + "}"
+                      }
+                  }
+
+                  @android.webkit.JavascriptInterface
+                  fun updateLanRoomMeta(hostName: String?, roomPin: String?, playersCount: Int) {
+                      try {
+                          AshrahLanServer.updateMeta(hostName ?: "", roomPin ?: "", playersCount)
+                      } catch (_: Exception) {}
+                  }
+
+                  @android.webkit.JavascriptInterface
+                  fun stopLanServer() {
+                      try {
+                          AshrahLanServer.stop()
+                          stopService(android.content.Intent(applicationContext, AshrahLanService::class.java))
+                      } catch (_: Exception) {}
+                  }
+
+                  @android.webkit.JavascriptInterface
+                  fun getLanServerInfo(): String {
+                      return try {
+                          AshrahLanServer.getStatusJson(applicationContext).toString()
+                      } catch (_: Exception) {
+                          "{\"running\":false}"
+                      }
+                  }
+
+                  @android.webkit.JavascriptInterface
+                  fun getWifiGatewayIp(): String {
+                      return try {
+                          AshrahLanServer.getWifiGatewayIp(applicationContext)
+                      } catch (_: Exception) {
+                          ""
+                      }
+                  }
+
+                  @android.webkit.JavascriptInterface
+                  fun discoverLanRooms() {
+                      Thread {
+                          try {
+                              val arr = AshrahLanServer.discoverLanRooms(applicationContext, 1000)
+                              notifyAshrahWeb("if(window.__ashrahOnLanRoomsFound)window.__ashrahOnLanRoomsFound(" + org.json.JSONObject.quote(arr.toString()) + ");")
+                          } catch (_: Exception) {
+                              notifyAshrahWeb("if(window.__ashrahOnLanRoomsFound)window.__ashrahOnLanRoomsFound('[]');")
+                          }
+                      }.start()
                   }
 
                   @android.webkit.JavascriptInterface
