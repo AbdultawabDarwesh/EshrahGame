@@ -174,8 +174,21 @@ jobs:
               perm_lines = [f'    <uses-permission android:name="{p}" />' for p in req_perms if p not in mf]
               if perm_lines:
                   mf = mf.replace("<application", "\n".join(perm_lines) + "\n\n    <application", 1)
-              if "usesCleartextTraffic" not in mf:
+              nsc_xml = """<?xml version="1.0" encoding="utf-8"?>
+          <network-security-config>
+              <base-config cleartextTrafficPermitted="true" />
+          </network-security-config>
+          """
+              with open(os.path.join(xml_dir, "ashrah_network_security_config.xml"), "w", encoding="utf-8") as nf:
+                  nf.write("\n".join(line.strip() for line in nsc_xml.strip().splitlines()) + "\n")
+              if "usesCleartextTraffic" in mf:
+                  mf = re.sub(r'android:usesCleartextTraffic\s*=\s*"[^"]*"', 'android:usesCleartextTraffic="true"', mf, count=1)
+              else:
                   mf = mf.replace("<application", '<application android:usesCleartextTraffic="true"', 1)
+              if "networkSecurityConfig" in mf:
+                  mf = re.sub(r'android:networkSecurityConfig\s*=\s*"[^"]*"', 'android:networkSecurityConfig="@xml/ashrah_network_security_config"', mf, count=1)
+              else:
+                  mf = mf.replace("<application", '<application android:networkSecurityConfig="@xml/ashrah_network_security_config"', 1)
               if "ashrah.fileprovider" not in mf:
                   provider_xml = """        <provider
                       android:name="androidx.core.content.FileProvider"

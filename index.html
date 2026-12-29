@@ -11482,6 +11482,7 @@
     body.theme-light .ashrah-bottom-mode-btn.is-lan.is-active { color: #ffffff !important; }
     .ashrah-bottom-mode-btn { letter-spacing: 0.2px; }
     /* === PLATFORM_V383_HOTSPOT_EN_LABELS === */
+    /* === PLATFORM_V384_CLEARTEXT_AND_DUAL_MODE_UPDATES === */
     /* === EXTRA_STYLES_END === */
 </style>
 </head>
@@ -11699,7 +11700,7 @@
 
     <div class="app-footer">
       <!-- === VERSION_TAG_START === -->
-      <span style="color: #16a34a; font-weight: bold;">الإصدار v3.83</span>
+      <span style="color: #16a34a; font-weight: bold;">الإصدار v3.84</span>
       <!-- === VERSION_TAG_END === -->
     </div>
 
@@ -22648,12 +22649,15 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
       /* 1) بث لحظي فوري عبر Firebase Realtime Database (أقل من ثانية بدون انتظار 90 ثانية) */
       function attachFirebaseLiveUpdateListener() {
         if (rtdbListenerAttached) return;
-        if (typeof window.isAshrahLanMode === "function" && window.isAshrahLanMode()) return;
-        if (!window.firebase || typeof window.firebase.database !== "function") return;
+        if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+        if (!window.firebase || typeof window.firebase.database !== "function") {
+          if (typeof window.__ashrahEnsureFirebaseLoaded === "function") {
+            window.__ashrahEnsureFirebaseLoaded().then(() => { attachFirebaseLiveUpdateListener(); }).catch(() => {});
+          }
+          return;
+        }
         try {
-          const dbRefRoot = (typeof rtdb !== "undefined" && rtdb)
-            ? rtdb
-            : (window.firebase && typeof window.firebase.database === "function" ? window.firebase.database() : null);
+          const dbRefRoot = window.firebase.database();
           if (!dbRefRoot || typeof dbRefRoot.ref !== "function") return;
 
           rtdbListenerAttached = true;
@@ -22676,10 +22680,10 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
 
       /* 2) فحص بديل فوري عبر GitHub API عند الفتح أو العودة من الخلفية أو الغرفة */
       async function checkForUpdates(force) {
-        if (typeof window.isAshrahLanMode === "function" && window.isAshrahLanMode()) return;
         if (isCheckingApi || dlState === "downloading") return;
         if (!force && !isHomeOrLobbyActive()) return;
-        if (!isAshrahLanMode() && typeof navigator !== "undefined" && navigator.onLine === false) return;
+        if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+        attachFirebaseLiveUpdateListener();
 
         const now = Date.now();
         if (!force && lastApiCheckAt > 0 && (now - lastApiCheckAt) < API_COOLDOWN_MS) {
@@ -22691,6 +22695,15 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
         lastApiCheckAt = now;
 
         try {
+          try {
+            const fbR = await fetch("https://eshrah-game-default-rtdb.firebaseio.com/" + RTDB_RELEASE_PATH + ".json", { method: "GET", cache: "no-store" });
+            if (fbR && fbR.ok) {
+              const fv = await fbR.json();
+              if (fv && typeof fv === "object" && (fv.version || fv.tag)) {
+                evaluateRemoteRelease({ version: fv.version || "", buildCode: fv.buildCode || 0, tag: fv.tag || "", downloadUrl: fv.downloadUrl || FALLBACK_APK_URL });
+              }
+            }
+          } catch (e) {}
           const resp = await fetch(RELEASE_API_URL, {
             method: "GET",
             cache: "no-store",
