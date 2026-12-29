@@ -418,19 +418,39 @@ jobs:
                       return running;
                   }
 
+                  public static boolean hasActiveRoom() {
+                      if (!running || activeRoomPin == null || activeRoomPin.isEmpty()) return false;
+                      synchronized (DB_LOCK) {
+                          Object r = getDbValueLocked("rooms/" + activeRoomPin);
+                          return (r instanceof JSONObject);
+                      }
+                  }
+
                   public static JSONObject getStatusJson(Context ctx) {
                       JSONObject info = new JSONObject();
                       try {
                           Context c = ctx != null ? ctx.getApplicationContext() : appContext;
                           String ip = c != null ? getBestLanIp(c) : "";
+                          boolean roomReady = hasActiveRoom();
+                          int liveCount = activePlayersCount;
+                          if (roomReady) {
+                              synchronized (DB_LOCK) {
+                                  Object r = getDbValueLocked("rooms/" + activeRoomPin);
+                                  if (r instanceof JSONObject) {
+                                      JSONArray pl = ((JSONObject) r).optJSONArray("players");
+                                      if (pl != null && pl.length() > 0) liveCount = pl.length();
+                                  }
+                              }
+                          }
                           info.put("running", running);
+                          info.put("hasRoom", roomReady);
                           info.put("ip", ip);
                           info.put("port", activePort);
                           info.put("url", ip.isEmpty() ? ("http://127.0.0.1:" + activePort) : ("http://" + ip + ":" + activePort));
                           info.put("localUrl", "http://127.0.0.1:" + activePort);
                           info.put("hostName", activeHostName);
                           info.put("roomPin", activeRoomPin);
-                          info.put("playersCount", activePlayersCount);
+                          info.put("playersCount", liveCount);
                           info.put("serverTime", System.currentTimeMillis());
                           info.put("seq", dbSeq);
                       } catch (Exception ignored) {}
@@ -509,6 +529,11 @@ jobs:
                                       line.substring(colon + 1).trim()
                                   );
                               }
+                          }
+
+                          String methodOverride = headers.get("x-http-method-override");
+                          if ("POST".equals(method) && methodOverride != null && !methodOverride.trim().isEmpty()) {
+                              method = methodOverride.trim().toUpperCase(Locale.US);
                           }
 
                           if ("OPTIONS".equals(method)) {
@@ -709,7 +734,8 @@ jobs:
                               + "Content-Type: text/event-stream; charset=utf-8\r\n"
                               + "Cache-Control: no-cache, no-store\r\n"
                               + "Connection: keep-alive\r\n"
-                              + "Access-Control-Allow-Origin: *\r\n\r\n";
+                              + "Access-Control-Allow-Origin: *\r\n"
+                              + "Access-Control-Allow-Private-Network: true\r\n\r\n";
                           out.write(hdr.getBytes(StandardCharsets.UTF_8));
 
                           long curSeq;
@@ -927,7 +953,8 @@ jobs:
                       sb.append("Cache-Control: no-store, no-cache, must-revalidate\r\n");
                       sb.append("Access-Control-Allow-Origin: *\r\n");
                       sb.append("Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS\r\n");
-                      sb.append("Access-Control-Allow-Headers: Content-Type, Cache-Control\r\n");
+                      sb.append("Access-Control-Allow-Headers: Content-Type, Cache-Control, X-HTTP-Method-Override\r\n");
+                      sb.append("Access-Control-Allow-Private-Network: true\r\n");
                       sb.append("Connection: close\r\n\r\n");
                       out.write(sb.toString().getBytes(StandardCharsets.UTF_8));
                       if (body.length > 0) {
@@ -1122,7 +1149,7 @@ jobs:
                       candidateIps.add("192.168.49.1");
                       candidateIps.add("192.168.1.1");
                       candidateIps.add("10.0.0.1");
-                      if (running) {
+                      if (running && hasActiveRoom()) {
                           candidateIps.add("127.0.0.1");
                       }
 
@@ -1146,11 +1173,18 @@ jobs:
                                           while ((r = is.read(b)) != -1) baos.write(b, 0, r);
                                       }
                                       JSONObject info = new JSONObject(baos.toString("UTF-8"));
-                                      if ("ashrah".equals(info.optString("app", "")) && info.optBoolean("running", false)) {
+                                      String pinStr = info.optString("roomPin", "").trim();
+                                      if ("ashrah".equals(info.optString("app", "")) && info.optBoolean("running", false) && info.optBoolean("hasRoom", true) && !pinStr.isEmpty()) {
                                           String url = "http://" + ip + ":" + info.optInt("port", DEFAULT_HTTP_PORT);
                                           info.put("url", url);
                                           info.put("ip", ip);
-                                          found.put(url, info);
+                                          String dedupKey = "pin_" + pinStr;
+                                          synchronized (found) {
+                                              JSONObject prev = found.get(dedupKey);
+                                              if (prev == null || "127.0.0.1".equals(prev.optString("ip", ""))) {
+                                                  found.put(dedupKey, info);
+                                              }
+                                          }
                                       }
                                   }
                               } catch (Exception ignored) {
@@ -1191,12 +1225,19 @@ jobs:
                                       if (txt.startsWith("ASHRAH_HOST|")) {
                                           JSONObject info = new JSONObject(txt.substring("ASHRAH_HOST|".length()));
                                           String srcIp = pkt.getAddress() != null ? pkt.getAddress().getHostAddress() : info.optString("ip", "");
-                                          if (srcIp != null && !srcIp.isEmpty()) {
+                                          String pinStr = info.optString("roomPin", "").trim();
+                                          if (srcIp != null && !srcIp.isEmpty() && info.optBoolean("hasRoom", true) && !pinStr.isEmpty()) {
                                               int p = info.optInt("port", DEFAULT_HTTP_PORT);
                                               String url = "http://" + srcIp + ":" + p;
                                               info.put("ip", srcIp);
                                               info.put("url", url);
-                                              found.put(url, info);
+                                              String dedupKey = "pin_" + pinStr;
+                                              synchronized (found) {
+                                                  JSONObject prev = found.get(dedupKey);
+                                                  if (prev == null || "127.0.0.1".equals(prev.optString("ip", ""))) {
+                                                      found.put(dedupKey, info);
+                                                  }
+                                              }
                                           }
                                       }
                                   } catch (SocketTimeoutException ignored) {
@@ -1221,6 +1262,149 @@ jobs:
                           }
                       }
                       return arr;
+                  }
+
+                  public interface SseEventListener {
+                      void onState(String state);
+                      void onEvent(String eventName, String data);
+                  }
+
+                  private static volatile long nativeSseGen = 0L;
+                  private static volatile HttpURLConnection activeNativeSseConn = null;
+
+                  public static String nativeHttpRequest(String method, String urlStr, String bodyJson) {
+                      JSONObject out = new JSONObject();
+                      HttpURLConnection conn = null;
+                      try {
+                          String m = (method != null && !method.trim().isEmpty()) ? method.trim().toUpperCase(Locale.US) : "GET";
+                          URL u = new URL(urlStr);
+                          conn = (HttpURLConnection) u.openConnection();
+                          conn.setConnectTimeout(4500);
+                          conn.setReadTimeout(6000);
+                          conn.setUseCaches(false);
+                          if ("PATCH".equals(m)) {
+                              conn.setRequestMethod("POST");
+                              conn.setRequestProperty("X-HTTP-Method-Override", "PATCH");
+                          } else {
+                              conn.setRequestMethod(m);
+                          }
+                          conn.setRequestProperty("Accept", "application/json");
+                          conn.setRequestProperty("Cache-Control", "no-store");
+
+                          boolean sendBody = ("POST".equals(m) || "PUT".equals(m) || "PATCH".equals(m));
+                          if (sendBody && bodyJson != null) {
+                              byte[] bytes = bodyJson.getBytes(StandardCharsets.UTF_8);
+                              conn.setDoOutput(true);
+                              conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                              conn.setFixedLengthStreamingMode(bytes.length);
+                              try (OutputStream os = conn.getOutputStream()) {
+                                  os.write(bytes);
+                                  os.flush();
+                              }
+                          }
+
+                          int code = conn.getResponseCode();
+                          InputStream is = (code >= 200 && code < 400) ? conn.getInputStream() : conn.getErrorStream();
+                          String respText = "";
+                          if (is != null) {
+                              ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                              byte[] buf = new byte[8192];
+                              int r;
+                              while ((r = is.read(buf)) != -1) {
+                                  baos.write(buf, 0, r);
+                              }
+                              is.close();
+                              respText = baos.toString("UTF-8");
+                          }
+                          out.put("ok", code >= 200 && code < 300);
+                          out.put("status", code);
+                          out.put("body", respText);
+                      } catch (Exception e) {
+                          try {
+                              out.put("ok", false);
+                              out.put("status", 0);
+                              out.put("error", String.valueOf(e.getMessage()));
+                          } catch (Exception ignored) {}
+                      } finally {
+                          if (conn != null) {
+                              try { conn.disconnect(); } catch (Exception ignored) {}
+                          }
+                      }
+                      return out.toString();
+                  }
+
+                  public static void stopNativeSse() {
+                      nativeSseGen++;
+                      HttpURLConnection c = activeNativeSseConn;
+                      activeNativeSseConn = null;
+                      if (c != null) {
+                          try { c.disconnect(); } catch (Exception ignored) {}
+                      }
+                  }
+
+                  public static void startNativeSse(final String urlStr, final SseEventListener listener) {
+                      stopNativeSse();
+                      final long myGen = nativeSseGen;
+                      if (urlStr == null || urlStr.trim().isEmpty()) return;
+
+                      Thread t = new Thread(() -> {
+                          while (nativeSseGen == myGen) {
+                              HttpURLConnection conn = null;
+                              try {
+                                  URL u = new URL(urlStr);
+                                  conn = (HttpURLConnection) u.openConnection();
+                                  activeNativeSseConn = conn;
+                                  conn.setConnectTimeout(5000);
+                                  conn.setReadTimeout(25000);
+                                  conn.setUseCaches(false);
+                                  conn.setRequestMethod("GET");
+                                  conn.setRequestProperty("Accept", "text/event-stream");
+                                  conn.setRequestProperty("Cache-Control", "no-cache");
+
+                                  int code = conn.getResponseCode();
+                                  if (code != 200) {
+                                      throw new IOException("SSE HTTP " + code);
+                                  }
+                                  if (nativeSseGen != myGen) break;
+                                  if (listener != null) listener.onState("open");
+
+                                  BufferedInputStream bis = new BufferedInputStream(conn.getInputStream());
+                                  String evName = "message";
+                                  StringBuilder dataBuf = new StringBuilder();
+                                  String line;
+                                  while (nativeSseGen == myGen && (line = readLine(bis)) != null) {
+                                      if (line.isEmpty()) {
+                                          if (dataBuf.length() > 0) {
+                                              String payload = dataBuf.toString();
+                                              if (listener != null) listener.onEvent(evName, payload);
+                                              dataBuf.setLength(0);
+                                          }
+                                          evName = "message";
+                                      } else if (line.startsWith(":")) {
+                                          // heartbeat comment
+                                      } else if (line.startsWith("event:")) {
+                                          evName = line.substring(6).trim();
+                                      } else if (line.startsWith("data:")) {
+                                          if (dataBuf.length() > 0) dataBuf.append('\n');
+                                          dataBuf.append(line.substring(5).trim());
+                                      }
+                                  }
+                              } catch (Exception ignored) {
+                              } finally {
+                                  if (conn != null) {
+                                      try { conn.disconnect(); } catch (Exception ignored) {}
+                                  }
+                                  if (activeNativeSseConn == conn) {
+                                      activeNativeSseConn = null;
+                                  }
+                              }
+                              if (nativeSseGen != myGen) break;
+                              if (listener != null) listener.onState("error");
+                              try { Thread.sleep(1500); } catch (InterruptedException ie) { break; }
+                          }
+                      }, "AshrahNativeSse");
+                      t.setDaemon(true);
+                      t.start();
                   }
               }
               """).lstrip("\n")
@@ -1354,10 +1538,10 @@ jobs:
               print(f"✅ تم إنشاء AshrahLanServer.java و AshrahLanService.java في {lan_pkg_dir}")
 
           # 2) حقن جسر الأشرطة + محمّل التحديث الداخلي مع شريط التقدم في MainActivity
-          MARKER = "ASHRAH_SYSTEM_BARS_BRIDGE_V5"
+          MARKER = "ASHRAH_SYSTEM_BARS_BRIDGE_V6"
 
           JAVA_HELPERS = r"""
-              /* ASHRAH_SYSTEM_BARS_BRIDGE_V5 */
+              /* ASHRAH_SYSTEM_BARS_BRIDGE_V6 */
               private android.webkit.WebView ashrahWebView;
               private android.view.View ashrahStatusBarBg;
               private android.view.View ashrahNavBarBg;
@@ -1831,6 +2015,55 @@ jobs:
                   }
 
                   @android.webkit.JavascriptInterface
+                  public boolean isNativeLanHttpSupported() {
+                      return true;
+                  }
+
+                  @android.webkit.JavascriptInterface
+                  public void lanHttpRequest(final String reqId, final String method, final String url, final String bodyJson) {
+                      new Thread(() -> {
+                          String res = AshrahLanServer.nativeHttpRequest(method, url, bodyJson);
+                          notifyAshrahWeb(
+                              "if(window.__ashrahOnLanHttpResult)window.__ashrahOnLanHttpResult("
+                              + org.json.JSONObject.quote(reqId != null ? reqId : "")
+                              + ","
+                              + org.json.JSONObject.quote(res != null ? res : "{\"ok\":false}")
+                              + ");"
+                          );
+                      }).start();
+                  }
+
+                  @android.webkit.JavascriptInterface
+                  public void startLanEventStream(final String url) {
+                      AshrahLanServer.startNativeSse(url, new AshrahLanServer.SseEventListener() {
+                          @Override
+                          public void onState(String state) {
+                              notifyAshrahWeb(
+                                  "if(window.__ashrahOnLanSseState)window.__ashrahOnLanSseState("
+                                  + org.json.JSONObject.quote(state != null ? state : "")
+                                  + ");"
+                              );
+                          }
+
+                          @Override
+                          public void onEvent(String eventName, String data) {
+                              notifyAshrahWeb(
+                                  "if(window.__ashrahOnLanSseEvent)window.__ashrahOnLanSseEvent("
+                                  + org.json.JSONObject.quote(eventName != null ? eventName : "message")
+                                  + ","
+                                  + org.json.JSONObject.quote(data != null ? data : "")
+                                  + ");"
+                              );
+                          }
+                      });
+                  }
+
+                  @android.webkit.JavascriptInterface
+                  public void stopLanEventStream() {
+                      AshrahLanServer.stopNativeSse();
+                  }
+
+                  @android.webkit.JavascriptInterface
                   public void discoverLanRooms() {
                       new Thread(() -> {
                           try {
@@ -1855,7 +2088,7 @@ jobs:
           """
 
           KOTLIN_HELPERS = r"""
-              /* ASHRAH_SYSTEM_BARS_BRIDGE_V5 */
+              /* ASHRAH_SYSTEM_BARS_BRIDGE_V6 */
               private var ashrahWebView: android.webkit.WebView? = null
               private var ashrahStatusBarBg: android.view.View? = null
               private var ashrahNavBarBg: android.view.View? = null
@@ -2314,6 +2547,53 @@ jobs:
                       } catch (_: Exception) {
                           ""
                       }
+                  }
+
+                  @android.webkit.JavascriptInterface
+                  fun isNativeLanHttpSupported(): Boolean {
+                      return true
+                  }
+
+                  @android.webkit.JavascriptInterface
+                  fun lanHttpRequest(reqId: String?, method: String?, url: String?, bodyJson: String?) {
+                      Thread {
+                          val res = AshrahLanServer.nativeHttpRequest(method ?: "GET", url ?: "", bodyJson)
+                          notifyAshrahWeb(
+                              "if(window.__ashrahOnLanHttpResult)window.__ashrahOnLanHttpResult("
+                              + org.json.JSONObject.quote(reqId ?: "")
+                              + ","
+                              + org.json.JSONObject.quote(res ?: "{\"ok\":false}")
+                              + ");"
+                          )
+                      }.start()
+                  }
+
+                  @android.webkit.JavascriptInterface
+                  fun startLanEventStream(url: String?) {
+                      AshrahLanServer.startNativeSse(url ?: "", object : AshrahLanServer.SseEventListener {
+                          override fun onState(state: String?) {
+                              notifyAshrahWeb(
+                                  "if(window.__ashrahOnLanSseState)window.__ashrahOnLanSseState("
+                                  + org.json.JSONObject.quote(state ?: "")
+                                  + ");"
+                              )
+                          }
+
+                          override fun onEvent(eventName: String?, data: String?) {
+                              notifyAshrahWeb(
+                                  "if(window.__ashrahOnLanSseEvent)window.__ashrahOnLanSseEvent("
+                                  + org.json.JSONObject.quote(eventName ?: "message")
+                                  + ","
+                                  + org.json.JSONObject.quote(data ?: "")
+                                  + ");"
+                              )
+                          }
+                      })
+                  }
+
+                  @android.webkit.JavascriptInterface
+                  fun stopLanEventStream() {
+                      AshrahLanServer.stopNativeSse()
                   }
 
                   @android.webkit.JavascriptInterface

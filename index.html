@@ -10810,7 +10810,7 @@
       z-index: 3;
     }
     /* === PLATFORM_V380_HOTSPOT_LAN_OFFLINE === */
-    /* شريط التبديل بين أونلاين وأوفلاين (هوتسبوت) أعلى الشاشة الرئيسية */
+    /* شريط التبديل بين أونلاين وLocal (Hotspot) أعلى الشاشة الرئيسية */
     .ashrah-mode-switcher {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -10893,7 +10893,7 @@
       cursor: pointer;
     }
 
-    /* لوحة الهوتسبوت واكتشاف الغرف في الشاشة الرئيسية */
+    /* لوحة Hotspot واكتشاف الغرف في الشاشة الرئيسية */
     .ashrah-lan-panel {
       display: none;
       margin: 0 0 14px 0;
@@ -11072,7 +11072,7 @@
       cursor: pointer;
     }
 
-    /* بطاقة الهوتسبوت ورمز QR داخل شاشة الغرفة (Lobby) */
+    /* بطاقة Hotspot ورمز QR داخل شاشة الغرفة (Lobby) */
     .ashrah-lan-lobby-card {
       display: none;
       margin: 0 0 12px 0;
@@ -11218,6 +11218,270 @@
     body.theme-light .ashrah-qr-close-btn {
       background: #1e293b;
     }
+    /* === PLATFORM_V381_PRO_UI_AND_NATIVE_LAN_HTTP === */
+    /* شارة الوضع القابلة للنقر تحت الشعار */
+    .ashrah-tagline-pill.is-clickable {
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      user-select: none;
+      transition: transform 0.14s ease, background 0.18s ease, border-color 0.18s ease;
+    }
+    .ashrah-tagline-pill.is-clickable:active {
+      transform: scale(0.97);
+    }
+    .ashrah-tagline-pill.is-lan-active {
+      background: rgba(16, 185, 129, 0.22) !important;
+      border-color: rgba(52, 211, 153, 0.55) !important;
+      color: #a7f3d0 !important;
+    }
+    .ashrah-mode-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #38bdf8;
+      display: inline-block;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.8);
+    }
+    .ashrah-tagline-pill.is-lan-active .ashrah-mode-dot {
+      background: #34d399;
+      box-shadow: 0 0 8px rgba(52, 211, 153, 0.9);
+    }
+
+    /* زر «الغرف القريبة» الأنيق والمضغوط داخل صندوق الانضمام (يظهر فقط في وضع أوفلاين) */
+    .ashrah-nearby-trigger {
+      display: none;
+      width: 100%;
+      margin-top: 9px;
+      padding: 10px 13px;
+      border-radius: 13px;
+      border: 1.5px solid rgba(16, 185, 129, 0.42);
+      background: rgba(16, 185, 129, 0.12);
+      color: #6ee7b7;
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 800;
+      cursor: pointer;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      transition: transform 0.12s ease, background 0.16s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body.theme-light .ashrah-nearby-trigger {
+      background: #ecfdf5;
+      border-color: #34d399;
+      color: #047857;
+    }
+    .ashrah-nearby-trigger.is-visible {
+      display: flex;
+    }
+    .ashrah-nearby-trigger:active {
+      transform: scale(0.985);
+    }
+    .ashrah-nearby-trigger-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .ashrah-nearby-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 22px;
+      height: 22px;
+      padding: 0 7px;
+      border-radius: 999px;
+      background: #10b981;
+      color: #ffffff;
+      font-size: 0.75rem;
+      font-weight: 900;
+    }
+    .ashrah-nearby-badge.is-zero {
+      background: rgba(148, 163, 184, 0.28);
+      color: #94a3b8;
+    }
+    body.theme-light .ashrah-nearby-badge.is-zero {
+      background: #d1fae5;
+      color: #065f46;
+    }
+
+    /* شريط التبديل السفلي المصغّر والأنيق (زراران صغيران مدمجان في أسفل الشاشة الرئيسية) */
+    .ashrah-bottom-mode-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .ashrah-bottom-mode-pill {
+      display: inline-grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 4px;
+      width: 100%;
+      max-width: 280px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.58);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+    }
+    body.theme-light .ashrah-bottom-mode-pill {
+      background: #efe6d1;
+      border-color: rgba(180, 145, 90, 0.3);
+    }
+    .ashrah-bottom-mode-btn {
+      appearance: none;
+      border: none;
+      border-radius: 999px;
+      padding: 7px 10px;
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: #94a3b8;
+      background: transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body.theme-light .ashrah-bottom-mode-btn {
+      color: #57534e;
+    }
+    .ashrah-bottom-mode-btn.is-active {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: #ffffff;
+      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.28);
+    }
+    .ashrah-bottom-mode-btn.is-lan.is-active {
+      background: linear-gradient(135deg, #059669, #047857);
+      color: #ffffff;
+      box-shadow: 0 3px 10px rgba(5, 150, 105, 0.28);
+    }
+    .ashrah-offline-chip {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.15);
+      border: 1px solid rgba(245, 158, 11, 0.42);
+      color: #fde68a;
+      font-size: 0.76rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    body.theme-light .ashrah-offline-chip {
+      background: #fef3c7;
+      border-color: #f59e0b;
+      color: #92400e;
+    }
+    .ashrah-offline-chip.is-visible {
+      display: inline-flex;
+    }
+
+    /* النافذة المنفصلة الاحترافية لغرف Hotspot (Bottom Sheet) */
+    .ashrah-lan-sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 9998;
+      background: rgba(15, 23, 42, 0.68);
+      backdrop-filter: blur(3px);
+      -webkit-backdrop-filter: blur(3px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 0;
+    }
+    .ashrah-lan-sheet-backdrop.is-open {
+      display: flex;
+    }
+    .ashrah-lan-sheet-card {
+      width: 100%;
+      max-width: 480px;
+      max-height: 78vh;
+      overflow-y: auto;
+      border-radius: 22px 22px 0 0;
+      padding: 14px 16px 22px 16px;
+      background: #1e293b;
+      border-top: 1px solid rgba(148, 163, 184, 0.24);
+      color: #f8fafc;
+      box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.42);
+      text-align: right;
+    }
+    body.theme-light .ashrah-lan-sheet-card {
+      background: #fffdf8;
+      border-top-color: rgba(180, 145, 90, 0.28);
+      color: #0f172a;
+    }
+    .ashrah-lan-sheet-handle {
+      width: 42px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.42);
+      margin: 0 auto 12px auto;
+    }
+    .ashrah-lan-sheet-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .ashrah-lan-sheet-title {
+      font-size: 0.98rem;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: #34d399;
+    }
+    body.theme-light .ashrah-lan-sheet-title {
+      color: #047857;
+    }
+    .ashrah-lan-sheet-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ashrah-lan-sheet-close {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      background: rgba(15, 23, 42, 0.4);
+      color: #cbd5e1;
+      font-size: 0.95rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    body.theme-light .ashrah-lan-sheet-close {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+      color: #334155;
+    }
+
+    /* تنسيق مضغوط وأنيق لبطاقة Hotspot داخل الغرفة (Lobby) */
+    .ashrah-lan-lobby-card {
+      padding: 10px 12px;
+      border-radius: 14px;
+    }
+    .ashrah-lan-lobby-actions {
+      grid-template-columns: 1fr auto;
+      gap: 7px;
+    }
+    /* === PLATFORM_V382_ONLINE_LOCAL_POLISH === */
+    .ashrah-bottom-mode-btn.is-active,
+    body.theme-light .ashrah-bottom-mode-btn.is-active,
+    .ashrah-bottom-mode-btn.is-lan.is-active,
+    body.theme-light .ashrah-bottom-mode-btn.is-lan.is-active { color: #ffffff !important; }
+    .ashrah-bottom-mode-btn { letter-spacing: 0.2px; }
+    /* === PLATFORM_V383_HOTSPOT_EN_LABELS === */
     /* === EXTRA_STYLES_END === */
 </style>
 </head>
@@ -11232,37 +11496,7 @@
         <div class="ashrah-logo-stage">
           <img src="data:image/webp;base64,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" alt="عشرة" class="ashrah-brand-logo is-home" decoding="async" />
         </div>
-        <div class="ashrah-tagline-pill">✨ منصة الألعاب الجماعية</div>
-      </div>
-
-      <div class="ashrah-mode-switcher" id="ashrah-mode-switcher" role="tablist" aria-label="وضع الاتصال">
-        <button type="button" class="ashrah-mode-btn is-active" id="ashrah-mode-online" onclick="setAshrahNetMode('online')">
-          <span>🌐 أونلاين</span>
-        </button>
-        <button type="button" class="ashrah-mode-btn is-lan" id="ashrah-mode-lan" onclick="setAshrahNetMode('lan')">
-          <span>📡 أوفلاين (هوتسبوت)</span>
-        </button>
-      </div>
-
-      <div class="ashrah-offline-banner" id="ashrah-offline-banner">
-        <span>⚠️ لا يوجد إنترنت حالياً</span>
-        <button type="button" class="ashrah-offline-switch-btn" onclick="setAshrahNetMode('lan')">تحويل لأوفلاين 📡</button>
-      </div>
-
-      <div class="ashrah-lan-panel" id="ashrah-lan-home-panel">
-        <div class="ashrah-lan-panel-head">
-          <span class="ashrah-lan-panel-title">📡 غرف الهوتسبوت القريبة</span>
-          <button type="button" class="ashrah-lan-scan-btn" id="ashrah-lan-scan-btn" onclick="discoverAshrahLanRooms(true)">🔄 بحث الآن</button>
-        </div>
-        <p class="ashrah-lan-hint" id="ashrah-lan-hint-text">شغّل نقطة الاتصال (Hotspot) لإنشاء غرفة، أو اتصل بهوتسبوت المضيف لتظهر الغرفة تلقائياً.</p>
-        <div class="ashrah-lan-rooms-list" id="ashrah-lan-rooms-list">
-          <div class="ashrah-lan-empty">اضغط «بحث الآن» أو اكتب رمز الغرفة الرباعي أدناه للانضمام تلقائياً.</div>
-        </div>
-        <button type="button" class="ashrah-lan-manual-toggle" onclick="toggleAshrahLanManualInput()">⚙️ إدخال عنوان المضيف يدوياً (اختياري)</button>
-        <div class="ashrah-lan-manual-wrap" id="ashrah-lan-manual-wrap">
-          <input type="text" id="ashrah-lan-manual-ip" placeholder="مثال: 192.168.43.1" autocomplete="off" />
-          <button type="button" onclick="connectAshrahManualLanHost()">اتصال</button>
-        </div>
+        <div class="ashrah-tagline-pill is-clickable" id="ashrah-home-mode-pill" onclick="onAshrahModePillClick()">✨ منصة الألعاب الجماعية</div>
       </div>
 
       <div class="ashrah-section-card">
@@ -11288,6 +11522,44 @@
         <button type="button" class="btn btn-secondary ashrah-btn-join" onclick="joinRoom()">
           <span>🚪 انضمام للغرفة</span>
         </button>
+        <button type="button" id="ashrah-nearby-trigger-btn" class="ashrah-nearby-trigger" onclick="openAshrahLanSheet()">
+          <span class="ashrah-nearby-trigger-right">
+            <span>📡</span>
+            <span>غرف Hotspot القريبة</span>
+          </span>
+          <span class="ashrah-nearby-badge is-zero" id="ashrah-nearby-badge">بحث</span>
+        </button>
+      </div>
+
+      <div class="ashrah-bottom-mode-wrap">
+        <button type="button" class="ashrah-offline-chip" id="ashrah-offline-banner" onclick="setAshrahNetMode('lan')">
+          <span>⚠️ لا يوجد إنترنت — التبديل إلى Local 📡</span>
+        </button>
+        <div class="ashrah-bottom-mode-pill" id="ashrah-mode-switcher" role="tablist" aria-label="وضع الاتصال">
+          <button type="button" class="ashrah-bottom-mode-btn is-active" id="ashrah-mode-online" onclick="setAshrahNetMode('online')">
+            <span>🌐 Online</span>
+          </button>
+          <button type="button" class="ashrah-bottom-mode-btn is-lan" id="ashrah-mode-lan" onclick="setAshrahNetMode('lan')">
+            <span>📡 Local</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="ashrah-lan-sheet-backdrop" id="ashrah-lan-sheet" onclick="if(event.target===this)closeAshrahLanSheet()">
+        <div class="ashrah-lan-sheet-card">
+          <div class="ashrah-lan-sheet-handle"></div>
+          <div class="ashrah-lan-sheet-head">
+            <span class="ashrah-lan-sheet-title">📡 غرف Hotspot القريبة</span>
+            <div class="ashrah-lan-sheet-actions">
+              <button type="button" class="ashrah-lan-scan-btn" id="ashrah-lan-scan-btn" onclick="discoverAshrahLanRooms(true)">🔄 بحث</button>
+              <button type="button" class="ashrah-lan-sheet-close" onclick="closeAshrahLanSheet()" aria-label="إغلاق">✕</button>
+            </div>
+          </div>
+          <p class="ashrah-lan-hint" id="ashrah-lan-hint-text">شغّل Hotspot لإنشاء غرفة، أو اتصل بشبكة المضيف لتظهر غرفته هنا تلقائياً.</p>
+          <div class="ashrah-lan-rooms-list" id="ashrah-lan-rooms-list">
+            <div class="ashrah-lan-empty">جاري البحث عن غرف قريبة على شبكة Hotspot...</div>
+          </div>
+        </div>
       </div>
 
       <div class="ashrah-share-app-row">
@@ -11321,7 +11593,7 @@
 
       <div class="ashrah-lan-lobby-card" id="ashrah-lan-lobby-card">
         <div class="ashrah-lan-lobby-top">
-          <span class="ashrah-lan-badge">📡 أوفلاين (هوتسبوت)</span>
+          <span class="ashrah-lan-badge">📡 Local • Hotspot</span>
           <span class="ashrah-lan-url-chip" id="ashrah-lan-lobby-url">جاري تجهيز العنوان...</span>
         </div>
         <div class="ashrah-lan-lobby-actions">
@@ -11332,9 +11604,9 @@
 
       <div class="ashrah-qr-modal-backdrop" id="ashrah-qr-modal" onclick="if(event.target===this)closeAshrahLanQrModal()">
         <div class="ashrah-qr-modal-card">
-          <div style="font-size:1.05rem;font-weight:900;margin-bottom:4px;">📱 انضمام سريع عبر الهوتسبوت</div>
+          <div style="font-size:1.05rem;font-weight:900;margin-bottom:4px;">📱 انضمام سريع عبر Hotspot</div>
           <div style="font-size:0.8rem;opacity:0.82;line-height:1.45;">
-            بعد الاتصال بهوتسبوت المضيف، امسح الرمز بكاميرا الآيفون أو الأندرويد للانضمام فوراً بدون نت أو تحميل تطبيق.
+            بعد الاتصال بـ Hotspot المضيف، امسح الرمز بكاميرا الآيفون أو الأندرويد للانضمام فوراً بدون نت أو تحميل تطبيق.
           </div>
           <div class="ashrah-qr-box" id="ashrah-qr-svg-host"></div>
           <div style="font-size:0.86rem;font-weight:800;">رمز الغرفة: <span id="ashrah-qr-pin-val">----</span></div>
@@ -11427,7 +11699,7 @@
 
     <div class="app-footer">
       <!-- === VERSION_TAG_START === -->
-      <span style="color: #16a34a; font-weight: bold;">الإصدار v3.80</span>
+      <span style="color: #16a34a; font-weight: bold;">الإصدار v3.83</span>
       <!-- === VERSION_TAG_END === -->
     </div>
 
@@ -11448,7 +11720,7 @@
     };
 
     /* === PLATFORM_V380_HOTSPOT_LAN_OFFLINE === */
-    /* تهيئة كسولة وآمنة لـ Firebase + محرك مزدوج (أونلاين Firebase / أوفلاين هوتسبوت LAN) */
+    /* تهيئة كسولة وآمنة لـ Firebase + محرك مزدوج (أونلاين Firebase / أوفلاين Hotspot LAN) */
     if (typeof window.firebase === "undefined") {
       window.firebase = {
         apps: [],
@@ -11543,7 +11815,7 @@
         const timer = setTimeout(() => {
           if (done) return;
           done = true;
-          reject(new Error("انتهت مهلة تحميل مكتبة الأونلاين — تأكد من الإنترنت أو استخدم وضع أوفلاين (هوتسبوت)."));
+          reject(new Error("انتهت مهلة تحميل مكتبة الأونلاين — تأكد من الإنترنت أو استخدم وضع Local (Hotspot)."));
         }, timeoutMs || 9000);
         s.src = src;
         s.async = true;
@@ -11557,7 +11829,7 @@
           if (done) return;
           done = true;
           clearTimeout(timer);
-          reject(new Error("تعذر الاتصال بخادم الأونلاين — يمكنك التبديل إلى أوفلاين (هوتسبوت)."));
+          reject(new Error("تعذر الاتصال بخادم الأونلاين — يمكنك التبديل إلى Local (Hotspot)."));
         };
         document.head.appendChild(s);
       });
@@ -11642,7 +11914,55 @@
         }
       }
 
+      function hasNativeLanHttp() {
+        return Boolean(
+          window.AshrahSystemBars &&
+          typeof window.AshrahSystemBars.lanHttpRequest === "function"
+        );
+      }
+
+      const pendingNativeHttp = {};
+      let nativeHttpSeq = 0;
+
+      window.__ashrahOnLanHttpResult = function (reqId, resJson) {
+        const entry = pendingNativeHttp[reqId];
+        if (!entry) return;
+        delete pendingNativeHttp[reqId];
+        if (entry.timer) clearTimeout(entry.timer);
+        try {
+          const parsed = JSON.parse(resJson || "{}");
+          if (parsed && parsed.ok) {
+            const bodyTxt = parsed.body || "";
+            entry.resolve(bodyTxt ? JSON.parse(bodyTxt) : null);
+          } else {
+            entry.reject(new Error((parsed && parsed.error) || ("LAN HTTP " + (parsed ? parsed.status : 0))));
+          }
+        } catch (e) {
+          entry.reject(e);
+        }
+      };
+
       async function lanFetchJson(method, url, bodyObj, timeoutMs) {
+        if (hasNativeLanHttp()) {
+          return new Promise((resolve, reject) => {
+            const reqId = "lan_" + (++nativeHttpSeq) + "_" + Date.now();
+            const timer = setTimeout(() => {
+              if (pendingNativeHttp[reqId]) {
+                delete pendingNativeHttp[reqId];
+                reject(new Error("انتهت مهلة الاتصال بغرفة Hotspot."));
+              }
+            }, timeoutMs || 6000);
+            pendingNativeHttp[reqId] = { resolve, reject, timer };
+            try {
+              const bodyStr = bodyObj === undefined ? null : JSON.stringify(bodyObj);
+              window.AshrahSystemBars.lanHttpRequest(reqId, method, url, bodyStr);
+            } catch (e) {
+              delete pendingNativeHttp[reqId];
+              clearTimeout(timer);
+              reject(e);
+            }
+          });
+        }
         const ctrl = (typeof AbortController === "function") ? new AbortController() : null;
         const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, timeoutMs || 5000) : null;
         try {
@@ -11660,6 +11980,7 @@
           if (timer) clearTimeout(timer);
         }
       }
+      window.__ashrahLanFetchJson = lanFetchJson;
 
       async function fetchListenerValue(item, forceEmit) {
         const base = getBase();
@@ -11710,10 +12031,57 @@
         }, 900);
       }
 
+      let nativeSseActive = false;
+
+      window.__ashrahOnLanSseState = function (state) {
+        if (!isAshrahLanMode() || !nativeSseActive) return;
+        if (state === "open") {
+          sseConnected = true;
+          stopFallbackPoll();
+          notifyMetaListeners(".info/connected", true);
+          notifyMatchingListeners("", false);
+        } else {
+          if (sseConnected) {
+            sseConnected = false;
+            notifyMetaListeners(".info/connected", false);
+          }
+          startFallbackPollIfNeeded();
+        }
+      };
+
+      window.__ashrahOnLanSseEvent = function (eventName, dataStr) {
+        if (!isAshrahLanMode() || !nativeSseActive) return;
+        if (eventName === "hello") {
+          try {
+            const info = JSON.parse(dataStr || "{}");
+            if (typeof info.serverTime === "number") {
+              lanTimeOffset = info.serverTime - Date.now();
+              serverTimeOffsetMs = lanTimeOffset;
+              notifyMetaListeners(".info/serverTimeOffset", lanTimeOffset);
+            }
+          } catch (e) {}
+        } else if (eventName === "update") {
+          try {
+            const info = JSON.parse(dataStr || "{}");
+            notifyMatchingListeners(info.path || "", false);
+          } catch (e) {
+            notifyMatchingListeners("", false);
+          }
+        }
+      };
+
       function closeSse() {
         if (sseReconnectTimer) {
           clearTimeout(sseReconnectTimer);
           sseReconnectTimer = null;
+        }
+        if (nativeSseActive) {
+          nativeSseActive = false;
+          try {
+            if (window.AshrahSystemBars && typeof window.AshrahSystemBars.stopLanEventStream === "function") {
+              window.AshrahSystemBars.stopLanEventStream();
+            }
+          } catch (e) {}
         }
         if (sse) {
           try { sse.close(); } catch (e) {}
@@ -11728,6 +12096,21 @@
       function ensureSseConnected() {
         const base = getBase();
         if (!base || !isAshrahLanMode()) return;
+
+        if (window.AshrahSystemBars && typeof window.AshrahSystemBars.startLanEventStream === "function") {
+          if (nativeSseActive && sseBaseUrl === base) return;
+          closeSse();
+          sseBaseUrl = base;
+          nativeSseActive = true;
+          try {
+            window.AshrahSystemBars.startLanEventStream(base + "/api/events?cid=" + encodeURIComponent(ASHRAH_LAN_CLIENT_ID));
+          } catch (e) {
+            nativeSseActive = false;
+            startFallbackPollIfNeeded();
+          }
+          return;
+        }
+
         if (sse && sseBaseUrl === base && sse.readyState !== 2) return;
         closeSse();
         sseBaseUrl = base;
@@ -11790,7 +12173,7 @@
               return { val: () => lanTimeOffset, exists: () => true };
             }
             const base = getBase();
-            if (!base) throw new Error("لم يتم تحديد عنوان مضيف الهوتسبوت بعد.");
+            if (!base) throw new Error("لم يتم تحديد عنوان مضيف Hotspot بعد.");
             const data = await lanFetchJson("GET", base + "/api/db/" + p, undefined, 5000);
             return {
               val: () => data,
@@ -11799,13 +12182,13 @@
           },
           async set(val) {
             const base = getBase();
-            if (!base) throw new Error("لم يتم تحديد عنوان مضيف الهوتسبوت.");
+            if (!base) throw new Error("لم يتم تحديد عنوان مضيف Hotspot.");
             await lanFetchJson("PUT", base + "/api/db/" + p, val === undefined ? null : val, 5000);
             notifyMatchingListeners(p, false);
           },
           async update(payload) {
             const base = getBase();
-            if (!base) throw new Error("لم يتم تحديد عنوان مضيف الهوتسبوت.");
+            if (!base) throw new Error("لم يتم تحديد عنوان مضيف Hotspot.");
             await lanFetchJson("PATCH", base + "/api/db/" + p, payload || {}, 5000);
             notifyMatchingListeners(p, false);
           },
@@ -11869,7 +12252,7 @@
           },
           async transaction(updateFn, onComplete, applyLocally) {
             const base = getBase();
-            if (!base) throw new Error("لم يتم تحديد عنوان مضيف الهوتسبوت.");
+            if (!base) throw new Error("لم يتم تحديد عنوان مضيف Hotspot.");
             let lastVal = null;
             for (let attempt = 0; attempt < 5; attempt++) {
               const meta = await lanFetchJson("GET", base + "/api/db/" + p + "?meta=1", undefined, 4500);
@@ -11925,7 +12308,7 @@
 
     const __lanRtdb = createLanRtdbClient();
 
-    /* وكيل ذكي يبدّل لحظياً بين Firebase أونلاين وخادم الهوتسبوت أوفلاين */
+    /* وكيل ذكي يبدّل لحظياً بين Firebase أونلاين وخادم Hotspot أوفلاين */
     function createDualRtdbProxy() {
       function makeProxyRef(path) {
         const clean = String(path || "");
@@ -12063,7 +12446,7 @@
     }
 
     /* =====================================================================
-       2. محرك التخزين والمزامنة اللحظية المزدوج (Firebase أونلاين / هوتسبوت أوفلاين)
+       2. محرك التخزين والمزامنة اللحظية المزدوج (Firebase أونلاين / Hotspot أوفلاين)
        ===================================================================== */
     /* === PLATFORM_V315_RTDB_STORAGE_ENGINE === */
     const rtdb = createDualRtdbProxy();
@@ -12412,7 +12795,7 @@
 
     const db = createRtdbRoomStore(rtdb);
 
-    // مزامنة التوقيت بساعة الخادم (Firebase أونلاين أو خادم الهوتسبوت أوفلاين)
+    // مزامنة التوقيت بساعة الخادم (Firebase أونلاين أو خادم Hotspot أوفلاين)
     let serverTimeOffsetMs = 0;
     let __fbTimeOffsetBound = false;
     function bindFirebaseServerTimeOffset(fbInst) {
@@ -12546,6 +12929,14 @@
     }
 
     async function fetchJsonWithTimeout(url, timeoutMs) {
+      if (typeof isAshrahLanMode === "function" && isAshrahLanMode() && typeof window.__ashrahLanFetchJson === "function") {
+        try {
+          const data = await window.__ashrahLanFetchJson("GET", url, undefined, timeoutMs || 3500);
+          return { ok: true, data: data };
+        } catch (e) {
+          return { ok: false, data: null };
+        }
+      }
       const ctrl = (typeof AbortController === "function") ? new AbortController() : null;
       const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, timeoutMs || 3500) : null;
       try {
@@ -12940,7 +13331,7 @@
             srv = { ok: false, error: e.message };
           }
           if (!srv || !srv.ok) {
-            alert("تعذر تشغيل خادم الهوتسبوت المحلي: " + ((srv && srv.error) || "خطأ غير معروف"));
+            alert("تعذر تشغيل خادم Hotspot المحلي: " + ((srv && srv.error) || "خطأ غير معروف"));
             return;
           }
           window.__ashrahLanBaseUrl = srv.localUrl || ("http://127.0.0.1:" + (srv.port || ASHRAH_LAN_DEFAULT_PORT));
@@ -12954,7 +13345,7 @@
             window.__ashrahLanHostShareUrl = window.__ashrahLanBaseUrl;
             sessionStorage.setItem("ashrah_lan_base_url", window.__ashrahLanBaseUrl);
           } else {
-            alert("📡 لإنشاء غرفة هوتسبوت أوفلاين، افتح تطبيق «عشرة» المثبّت على جوالك (APK v3.80+) وشغّل نقطة الاتصال (Hotspot).\nأما الانضمام للغرفة فيعمل من التطبيق أو من أي متصفح أو آيفون.");
+            alert("📡 لإنشاء غرفة Hotspot، افتح تطبيق «عشرة» المثبّت على جوالك (APK v3.80+) وشغّل Hotspot.\nأما الانضمام للغرفة فيعمل من التطبيق أو من أي متصفح أو آيفون.");
             return;
           }
         }
@@ -12962,7 +13353,7 @@
         try {
           await ensureFirebaseReady();
         } catch (err) {
-          alert(err.message || "تعذر الاتصال بالإنترنت — يمكنك التبديل إلى وضع أوفلاين (هوتسبوت).");
+          alert(err.message || "تعذر الاتصال بالإنترنت — يمكنك التبديل إلى وضع Local (Hotspot).");
           return;
         }
       }
@@ -12991,6 +13382,12 @@
         listenToRoom(roomPin);
         showScreen('screen-lobby');
       } catch (err) {
+        currentRoomCode = null;
+        currentPlayer.isHost = false;
+        sessionStorage.removeItem("gamehub_active_room");
+        if (isAshrahLanMode() && hasNativeAshrahLan() && typeof window.AshrahSystemBars.stopLanServer === "function") {
+          try { window.AshrahSystemBars.stopLanServer(); } catch (e) {}
+        }
         alert("تعذر إنشاء الغرفة: " + err.message);
       }
     }
@@ -13024,7 +13421,7 @@
           }
         }
         if (!targetUrl) {
-          alert("لم يتم العثور على غرفة الهوتسبوت.\nتأكد أنك متصل بشبكة هوتسبوت المضيف وأن المضيف أنشأ الغرفة، أو امسح رمز QR من جوال المضيف.");
+          alert("لم يتم العثور على غرفة Hotspot.\nتأكد أنك متصل بشبكة Hotspot المضيف وأن المضيف أنشأ الغرفة، أو امسح رمز QR من جوال المضيف.");
           return;
         }
         window.__ashrahLanBaseUrl = targetUrl;
@@ -13034,7 +13431,7 @@
         try {
           await ensureFirebaseReady();
         } catch (err) {
-          alert(err.message || "تعذر الاتصال بالإنترنت — يمكنك التبديل إلى وضع أوفلاين (هوتسبوت).");
+          alert(err.message || "تعذر الاتصال بالإنترنت — يمكنك التبديل إلى وضع Local (Hotspot).");
           return;
         }
       }
@@ -13402,7 +13799,7 @@
         return;
       }
       const leaveMsg = (isAshrahLanMode() && currentPlayer && currentPlayer.isHost)
-        ? "أنت مضيف غرفة الهوتسبوت؛ مغادرتك ستُغلق الغرفة للجميع. هل أنت متأكد؟"
+        ? "أنت مضيف غرفة Hotspot؛ مغادرتك ستُغلق الغرفة للجميع. هل أنت متأكد؟"
         : "هل أنت متأكد من مغادرة الغرفة؟";
       if (!confirm(leaveMsg)) return;
 
@@ -22415,7 +22812,7 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
 
   <!-- === PLATFORM_V380_HOTSPOT_LAN_UI_START === -->
   <script>
-    /* === PLATFORM_V380_HOTSPOT_LAN_UI_AND_QR === */
+    /* === PLATFORM_V381_HOTSPOT_LAN_UI_AND_QR === */
     (function () {
       if (window.__ashrahV380LanUiInit) return;
       window.__ashrahV380LanUiInit = true;
@@ -22600,7 +22997,6 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
           c -= 2;
         }
 
-        /* ECC-L (01), Mask 0 => 0x77c4 */
         const fmt = 0x77c4;
         const fb = [];
         for (let i = 0; i < 15; i++) fb.push((fmt >> i) & 1);
@@ -22628,7 +23024,7 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
       window.__ashrahGenerateQrSvg = generateQrSvg;
 
       /* =====================================================================
-         2) إدارة واجهة التبديل (أونلاين / أوفلاين) واكتشاف غرف الهوتسبوت
+         2) واجهة التبديل الاحترافية والنافذة المنفصلة لغرف Hotspot
          ===================================================================== */
       let lanScanTimer = null;
       let lanLobbyIpTimer = null;
@@ -22639,6 +23035,26 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
         return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
       }
 
+      function deduplicateRoomsList(rooms) {
+        const byKey = {};
+        const order = [];
+        (Array.isArray(rooms) ? rooms : []).forEach((r) => {
+          if (!r || !r.running || !r.url) return;
+          if (r.hasRoom === false) return;
+          const pin = String(r.roomPin || "").trim();
+          if (!pin) return;
+          const key = "pin_" + pin;
+          const prev = byKey[key];
+          if (!prev) {
+            byKey[key] = r;
+            order.push(key);
+          } else if (String(prev.ip || "") === "127.0.0.1" && String(r.ip || "") !== "127.0.0.1") {
+            byKey[key] = r;
+          }
+        });
+        return order.map((k) => byKey[k]);
+      }
+
       function updateOfflineBanner() {
         const banner = document.getElementById("ashrah-offline-banner");
         if (!banner) return;
@@ -22646,17 +23062,29 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
         banner.classList.toggle("is-visible", !isAshrahLanMode() && isOff);
       }
 
-      function renderDiscoveredLanRooms(rooms) {
+      function renderDiscoveredLanRooms(rawRooms) {
+        const arr = deduplicateRoomsList(rawRooms);
+        window.__ashrahLanDiscoveredRooms = arr;
+
+        const badge = document.getElementById("ashrah-nearby-badge");
+        if (badge) {
+          if (arr.length > 0) {
+            badge.innerText = String(arr.length);
+            badge.classList.remove("is-zero");
+          } else {
+            badge.innerText = "بحث";
+            badge.classList.add("is-zero");
+          }
+        }
+
         const listEl = document.getElementById("ashrah-lan-rooms-list");
         if (!listEl) return;
-        const arr = Array.isArray(rooms) ? rooms : [];
-        window.__ashrahLanDiscoveredRooms = arr;
 
         if (arr.length === 0) {
           if (window.__ashrahLanBaseUrl && window.__ashrahLanUrlPin) {
-            listEl.innerHTML = '<div class="ashrah-lan-empty" style="color:#059669;font-weight:800;">✅ تم ربط عنوان غرفة الهوتسبوت تلقائياً — اكتب اسمك واضغط «انضمام للغرفة».</div>';
+            listEl.innerHTML = '<div class="ashrah-lan-empty" style="color:#059669;font-weight:800;">✅ تم ربط غرفة Hotspot تلقائياً (#' + escLanHtml(window.__ashrahLanUrlPin) + ') — اكتب اسمك واضغط «انضمام للغرفة».</div>';
           } else {
-            listEl.innerHTML = '<div class="ashrah-lan-empty">لم يتم العثور على غرفة نشطة بعد. تأكد من اتصالك بهوتسبوت المضيف ثم اضغط «بحث الآن».</div>';
+            listEl.innerHTML = '<div class="ashrah-lan-empty">لا توجد غرف قريبة حالياً. تأكد من اتصالك بشبكة المضيف ثم اضغط «🔄 بحث».</div>';
           }
           return;
         }
@@ -22675,6 +23103,26 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
         }).join("");
       }
 
+      window.openAshrahLanSheet = function () {
+        const sheet = document.getElementById("ashrah-lan-sheet");
+        if (!sheet) return;
+        sheet.classList.add("is-open");
+        window.discoverAshrahLanRooms(true);
+      };
+
+      window.closeAshrahLanSheet = function () {
+        const sheet = document.getElementById("ashrah-lan-sheet");
+        if (sheet) sheet.classList.remove("is-open");
+      };
+
+      window.onAshrahModePillClick = function () {
+        if (isAshrahLanMode()) {
+          window.openAshrahLanSheet();
+        } else {
+          window.setAshrahNetMode("lan");
+        }
+      };
+
       window.selectDiscoveredLanRoom = function (idx) {
         const list = window.__ashrahLanDiscoveredRooms || [];
         const item = list[idx];
@@ -22685,6 +23133,7 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
         if (pinInput && item.roomPin) {
           pinInput.value = String(item.roomPin);
         }
+        window.closeAshrahLanSheet();
         const nameInput = document.getElementById("player-name");
         if (nameInput && nameInput.value.trim()) {
           if (typeof joinRoom === "function") joinRoom();
@@ -22697,11 +23146,11 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
       window.__ashrahOnLanRoomsFound = function (jsonStr) {
         isLanScanning = false;
         const scanBtn = document.getElementById("ashrah-lan-scan-btn");
-        if (scanBtn) scanBtn.innerText = "🔄 بحث الآن";
+        if (scanBtn) scanBtn.innerText = "🔄 بحث";
         let arr = [];
         try {
           const parsed = JSON.parse(jsonStr || "[]");
-          if (Array.isArray(parsed)) arr = parsed.filter((x) => x && x.running && x.url);
+          if (Array.isArray(parsed)) arr = deduplicateRoomsList(parsed);
         } catch (e) {}
         renderDiscoveredLanRooms(arr);
         const resolvers = pendingDiscoveryResolvers.slice();
@@ -22710,28 +23159,25 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
       };
 
       async function probeSingleLanUrl(url, timeoutMs) {
-        const ctrl = (typeof AbortController === "function") ? new AbortController() : null;
-        const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, timeoutMs || 700) : null;
         try {
-          const resp = await fetch(url + "/api/info", { method: "GET", cache: "no-store", signal: ctrl ? ctrl.signal : undefined });
-          if (!resp.ok) return null;
-          const data = await resp.json();
-          if (data && data.app === "ashrah" && data.running) {
-            data.url = url;
-            return data;
+          if (typeof window.__ashrahLanFetchJson === "function") {
+            const data = await window.__ashrahLanFetchJson("GET", url + "/api/info", undefined, timeoutMs || 800);
+            if (data && data.app === "ashrah" && data.running && data.hasRoom !== false) {
+              data.url = url;
+              return data;
+            }
+            return null;
           }
-          return null;
         } catch (e) {
           return null;
-        } finally {
-          if (timer) clearTimeout(timer);
         }
+        return null;
       }
 
       window.discoverAshrahLanRooms = function (showBusy) {
         if (!isAshrahLanMode()) return Promise.resolve([]);
         const scanBtn = document.getElementById("ashrah-lan-scan-btn");
-        if (showBusy && scanBtn) scanBtn.innerText = "⏳ جاري البحث...";
+        if (showBusy && scanBtn) scanBtn.innerText = "⏳ ...";
 
         if (hasNativeAshrahLan() && typeof window.AshrahSystemBars.discoverLanRooms === "function") {
           return new Promise((resolve) => {
@@ -22750,7 +23196,6 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
           });
         }
 
-        /* بديل المتصفح (للآيفون أو اختبار localhost) */
         const candidates = [];
         if (window.__ashrahLanBaseUrl) candidates.push(normalizeLanUrl(window.__ashrahLanBaseUrl));
         try {
@@ -22766,17 +23211,10 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
         });
 
         isLanScanning = true;
-        return Promise.all(candidates.map((u) => probeSingleLanUrl(u, 700))).then((results) => {
-          const valid = [];
-          const seen = {};
-          results.forEach((r) => {
-            if (r && r.url && !seen[r.url]) {
-              seen[r.url] = true;
-              valid.push(r);
-            }
-          });
+        return Promise.all(candidates.map((u) => probeSingleLanUrl(u, 750))).then((results) => {
+          const valid = deduplicateRoomsList(results);
           isLanScanning = false;
-          if (scanBtn) scanBtn.innerText = "🔄 بحث الآن";
+          if (scanBtn) scanBtn.innerText = "🔄 بحث";
           renderDiscoveredLanRooms(valid);
           return valid;
         });
@@ -22802,7 +23240,7 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
         const url = normalizeLanUrl(raw);
         const info = await probeSingleLanUrl(url, 1500);
         if (!info) {
-          alert("تعذر الوصول لغرفة على العنوان: " + url + "\nتأكد أنك متصل بنفس شبكة الهوتسبوت وأن المضيف أنشأ الغرفة.");
+          alert("تعذر الوصول لغرفة على العنوان: " + url + "\nتأكد أنك متصل بنفس شبكة Hotspot وأن المضيف أنشأ الغرفة.");
           return;
         }
         window.__ashrahLanBaseUrl = url;
@@ -22840,24 +23278,32 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
         const isLan = isAshrahLanMode();
         const btnOnline = document.getElementById("ashrah-mode-online");
         const btnLan = document.getElementById("ashrah-mode-lan");
-        const lanPanel = document.getElementById("ashrah-lan-home-panel");
+        const nearbyBtn = document.getElementById("ashrah-nearby-trigger-btn");
+        const heroPill = document.getElementById("ashrah-home-mode-pill");
         const createBtnSpan = document.querySelector("#screen-home .ashrah-btn-gold span");
         const shareRow = document.querySelector("#screen-home .ashrah-share-app-row");
 
         if (btnOnline) btnOnline.classList.toggle("is-active", !isLan);
         if (btnLan) btnLan.classList.toggle("is-active", isLan);
-        if (lanPanel) lanPanel.classList.toggle("is-visible", isLan);
+        if (nearbyBtn) nearbyBtn.classList.toggle("is-visible", isLan);
+        if (heroPill) {
+          heroPill.classList.toggle("is-lan-active", isLan);
+          heroPill.innerHTML = isLan
+            ? '<span class="ashrah-mode-dot"></span><span>Local • Hotspot</span>'
+            : '<span>✨ منصة الألعاب الجماعية</span>';
+        }
         if (createBtnSpan) {
-          createBtnSpan.innerText = isLan ? "📡 إنشاء غرفة هوتسبوت" : "✨ إنشاء غرفة جديدة";
+          createBtnSpan.innerText = isLan ? "📡 إنشاء غرفة Hotspot" : "✨ إنشاء غرفة جديدة";
         }
         if (shareRow) {
-          shareRow.style.display = isLan ? "none" : "";
+          shareRow.style.display = "";
         }
         updateOfflineBanner();
         if (isLan) {
           syncLanHomeAutoScan();
         } else {
           stopLanHomeAutoScan();
+          window.closeAshrahLanSheet();
           if (typeof navigator === "undefined" || navigator.onLine !== false) {
             ensureFirebaseReady().catch(() => {});
           }
@@ -22878,7 +23324,7 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
       };
 
       /* =====================================================================
-         3) شريط الهوتسبوت ومودال الـ QR داخل شاشة الغرفة (Lobby)
+         3) شريط Hotspot ومودال الـ QR داخل شاشة الغرفة (Lobby)
          ===================================================================== */
       function computeLanJoinUrl() {
         let base = window.__ashrahLanHostShareUrl || window.__ashrahLanBaseUrl || "";
@@ -22924,7 +23370,7 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
           if (joinUrl && !joinUrl.includes("127.0.0.1")) {
             urlEl.innerText = joinUrl.replace(/^http:\/\//, "").split("/?")[0];
           } else {
-            urlEl.innerText = "شغّل الهوتسبوت لإظهار العنوان";
+            urlEl.innerText = "شغّل Hotspot لإظهار العنوان";
           }
         }
 
@@ -22958,7 +23404,7 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
         const joinUrl = computeLanJoinUrl();
         if (pinVal) pinVal.innerText = (typeof currentRoomCode !== "undefined" && currentRoomCode) ? currentRoomCode : "----";
         if (!joinUrl || joinUrl.includes("127.0.0.1")) {
-          svgHost.innerHTML = '<div style="padding:14px;max-width:210px;font-size:0.82rem;color:#b45309;font-weight:800;line-height:1.5;">⚠️ شغّل نقطة الاتصال (Hotspot) في جوالك أولاً ثم أعد فتح رمز QR ليظهر عنوان الشبكة تلقائياً.</div>';
+          svgHost.innerHTML = '<div style="padding:14px;max-width:210px;font-size:0.82rem;color:#b45309;font-weight:800;line-height:1.5;">⚠️ شغّل Hotspot في جوالك أولاً ثم أعد فتح رمز QR ليظهر عنوان الشبكة تلقائياً.</div>';
           if (urlVal) urlVal.innerText = "";
         } else {
           svgHost.innerHTML = generateQrSvg(joinUrl, 204);
@@ -22976,7 +23422,7 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
         const joinUrl = computeLanJoinUrl();
         const btn = document.getElementById("ashrah-lan-copy-url-btn");
         if (!joinUrl || joinUrl.includes("127.0.0.1")) {
-          alert("شغّل نقطة الاتصال (Hotspot) أولاً ليظهر رابط الغرفة المحلي.");
+          alert("شغّل Hotspot أولاً ليظهر رابط الغرفة المحلي.");
           return;
         }
         const done = () => {
@@ -23001,7 +23447,6 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
         }
       };
 
-      /* تجهيز أولي عند الإقلاع */
       function initV380LanUi() {
         applyNetModeUi();
         if (window.__ashrahLanUrlPin) {
@@ -23009,13 +23454,12 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
           if (pinInput && !pinInput.value) pinInput.value = window.__ashrahLanUrlPin;
           const hintEl = document.getElementById("ashrah-lan-hint-text");
           if (hintEl) {
-            hintEl.innerHTML = '<strong style="color:#059669;">✅ تم الاتصال بغرفة الهوتسبوت (#' + escLanHtml(window.__ashrahLanUrlPin) + ')</strong> — اكتب اسمك ثم اضغط «انضمام للغرفة».';
+            hintEl.innerHTML = '<strong style="color:#059669;">✅ تم الاتصال بغرفة Hotspot (#' + escLanHtml(window.__ashrahLanUrlPin) + ')</strong> — اكتب اسمك ثم اضغط «انضمام للغرفة».';
           }
         }
         window.addEventListener("online", updateOfflineBanner);
         window.addEventListener("offline", updateOfflineBanner);
 
-        /* ربط showScreen لتحديث البحث التلقائي عند العودة للرئيسية */
         if (typeof window.showScreen === "function" && !window.showScreen.__ashrahV380Wrapped) {
           const origShow = window.showScreen;
           const wrapped = function (screenId) {
@@ -23024,6 +23468,7 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
               applyNetModeUi();
             } else {
               stopLanHomeAutoScan();
+              window.closeAshrahLanSheet();
             }
             if (screenId === "screen-lobby") {
               window.refreshAshrahLanLobbyCard(typeof latestRoomData !== "undefined" ? latestRoomData : null);
