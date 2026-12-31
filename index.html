@@ -12296,6 +12296,99 @@
       opacity: 0.9;
       margin-bottom: 6px;
     }
+    /* === PLATFORM_V395_AVA_QUESTION_KEYBOARD_FIX === */
+    body.ava-q-active #screen-game.active {
+      padding-top: 0 !important;
+      padding-bottom: 0 !important;
+    }
+    body.ava-q-active #screen-game.active .game-top-bar {
+      padding: 4px 10px !important;
+      margin-bottom: 4px !important;
+      border-radius: 0 0 14px 14px !important;
+    }
+    body.ava-q-active #screen-game.active .game-top-bar-main {
+      min-height: 34px !important;
+      gap: 6px !important;
+    }
+    body.ava-q-active #screen-game.active .game-top-bar-sub {
+      display: none !important;
+    }
+    body.ava-q-active #screen-game.active .game-top-bar .topbar-game-logo {
+      height: 30px !important;
+      max-height: 30px !important;
+    }
+    body.ava-q-active #screen-game.active .game-top-bar-btn,
+    body.ava-q-active #screen-game.active .theme-toggle-btn {
+      padding: 4px 9px !important;
+      min-height: 30px !important;
+      font-size: 0.78rem !important;
+    }
+    body.ava-q-active #screen-game.active #game-container {
+      padding: 2px 0 4px !important;
+    }
+    body.ava-q-active #screen-game.active #ava-root .ava-scroll-pad {
+      padding: 4px 8px 6px !important;
+    }
+    body.ava-q-active #screen-game.active #ava-q-root {
+      padding: 10px 11px !important;
+      border-radius: 16px !important;
+      margin-bottom: 0 !important;
+    }
+    body.ava-q-active #screen-game.active #ava-q-root .ava-q-header {
+      margin-bottom: 6px !important;
+    }
+    body.ava-q-active #screen-game.active #ava-q-root .ava-timer-bar-wrap {
+      height: 6px !important;
+      margin-bottom: 8px !important;
+    }
+    body.ava-q-active #screen-game.active #ava-q-root .ava-q-text {
+      font-size: 1.08rem !important;
+      line-height: 1.45 !important;
+      margin: 4px 0 8px !important;
+      padding: 2px 2px !important;
+    }
+    body.ava-q-active #screen-game.active #ava-q-root .ava-q-text.is-long {
+      font-size: 0.96rem !important;
+      line-height: 1.4 !important;
+    }
+    body.ava-q-active #screen-game.active #ava-q-root .ava-q-text.is-xlong {
+      font-size: 0.87rem !important;
+      line-height: 1.35 !important;
+    }
+    body.ava-q-active #screen-game.active #ava-q-root .ava-hint-row {
+      gap: 6px !important;
+      margin-bottom: 8px !important;
+    }
+    body.ava-q-active #screen-game.active #ava-q-root .ava-hint-pill,
+    body.ava-q-active #screen-game.active #ava-q-root .ava-diff-pill,
+    body.ava-q-active #screen-game.active #ava-q-root .ava-pts-live {
+      padding: 3px 9px !important;
+      font-size: 0.74rem !important;
+    }
+    body.ava-q-active #screen-game.active #ava-q-root .ava-answer-input {
+      padding: 9px 11px !important;
+      font-size: 0.96rem !important;
+    }
+    body.ava-q-active #screen-game.active #ava-q-root .ava-send-btn {
+      padding: 9px 16px !important;
+      font-size: 0.92rem !important;
+    }
+    body.ava-q-active #screen-game.active #ava-q-root .ava-feedback {
+      min-height: 0 !important;
+      margin-top: 4px !important;
+      font-size: 0.78rem !important;
+    }
+    body.ava-q-active #screen-game.active #ava-q-root .ava-solved-strip {
+      margin-top: 6px !important;
+      padding-top: 6px !important;
+      font-size: 0.76rem !important;
+    }
+    body.ava-q-active footer,
+    body.ava-q-active .footer,
+    body.ava-q-active .app-footer,
+    body.ava-q-active .version-footer {
+      display: none !important;
+    }
     /* === EXTRA_STYLES_END === */
 </style>
 </head>
@@ -12514,7 +12607,7 @@
 
     <div class="app-footer">
       <!-- === VERSION_TAG_START === -->
-      <span style="color: #16a34a; font-weight: bold;">الإصدار v3.94</span>
+      <span style="color: #16a34a; font-weight: bold;">الإصدار v3.95</span>
       <!-- === VERSION_TAG_END === -->
     </div>
 
@@ -22960,6 +23053,77 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
         }
       }
 
+      let cachedVersionFooter = null;
+      let vvResizeBound = false;
+
+      function findVersionFooterEl() {
+        if (cachedVersionFooter && document.body && document.body.contains(cachedVersionFooter)) {
+          return cachedVersionFooter;
+        }
+        const spans = document.querySelectorAll("span");
+        for (let i = spans.length - 1; i >= 0; i--) {
+          const txt = (spans[i].textContent || "").trim();
+          if (/^الإصدار\s*v\d/.test(txt)) {
+            const p = spans[i].parentElement;
+            if (p && p !== document.body && p.id !== "screen-game" && !p.classList.contains("container") && !p.classList.contains("app-shell")) {
+              cachedVersionFooter = p;
+            } else {
+              cachedVersionFooter = spans[i];
+            }
+            return cachedVersionFooter;
+          }
+        }
+        return null;
+      }
+
+      function pinQuestionToTop() {
+        const sc = document.getElementById("game-scroll-area");
+        if (sc && sc.scrollTop !== 0) sc.scrollTop = 0;
+        if (window.scrollY > 0 || (document.documentElement && document.documentElement.scrollTop > 0)) {
+          window.scrollTo(0, 0);
+        }
+      }
+
+      function setQuestionCompactMode(on) {
+        if (!document.body) return;
+        const want = Boolean(on);
+        if (want && !vvResizeBound && window.visualViewport) {
+          vvResizeBound = true;
+          window.visualViewport.addEventListener("resize", () => {
+            if (document.body && document.body.classList.contains("ava-q-active")) {
+              pinQuestionToTop();
+            }
+          });
+        }
+        if (want && !window.__avaQShowScreenHooked && typeof window.showScreen === "function") {
+          const origShow = window.showScreen;
+          window.showScreen = function (screenId) {
+            if (screenId !== "screen-game") setQuestionCompactMode(false);
+            return origShow.apply(this, arguments);
+          };
+          window.__avaQShowScreenHooked = true;
+        }
+        if (document.body.classList.contains("ava-q-active") !== want) {
+          document.body.classList.toggle("ava-q-active", want);
+        }
+        const fEl = findVersionFooterEl();
+        if (fEl) {
+          const wantDisp = want ? "none" : "";
+          if (fEl.style.display !== wantDisp) fEl.style.display = wantDisp;
+        }
+        if (want) pinQuestionToTop();
+      }
+
+      function focusAnswerInputSafe() {
+        const inp = document.getElementById("ava-answer-input");
+        if (!inp || localSolvedLock) return;
+        try { inp.focus({ preventScroll: true }); } catch (e) { inp.focus(); }
+        pinQuestionToTop();
+        setTimeout(pinQuestionToTop, 120);
+        setTimeout(pinQuestionToTop, 300);
+        setTimeout(pinQuestionToTop, 550);
+      }
+
       function renderQuestion(mount, room, st) {
         const qIdx = st.qIndex || 0;
         const qs = asArray(st.questions);
@@ -22990,6 +23154,8 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
           if (qObj.mathExpr) {
             qHtml = 'ما ناتج: <span class="ava-math-expr">' + esc(qObj.mathExpr) + '</span> ؟';
           }
+          const qRawLen = String(qObj.q || "").trim().length;
+          const qLenCls = qObj.mathExpr ? "" : (qRawLen > 105 ? " is-xlong" : (qRawLen > 65 ? " is-long" : ""));
 
           mount.innerHTML = '<div id="ava-root"><div class="ava-scroll-pad">'
             + '<div class="ava-card ava-q-card" id="ava-q-root">'
@@ -22998,7 +23164,7 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
             + '<span style="font-size:0.86rem;font-weight:900;">سؤال ' + (qIdx + 1) + '/' + qs.length + ' • <span id="ava-timer-sec" class="ava-timer-sec">' + (st.timeLimitSec || 25) + 'ث</span></span>'
             + '</div>'
             + '<div class="ava-timer-bar-wrap"><div class="ava-timer-bar-fill" id="ava-timer-fill"></div></div>'
-            + '<div class="ava-q-text">' + qHtml + '</div>'
+            + '<div class="ava-q-text' + qLenCls + '">' + qHtml + '</div>'
             + '<div class="ava-hint-row">'
             + '<span class="ava-hint-pill">💡 ' + esc(qObj.hint || "إجابة قصيرة") + '</span>'
             + (qObj.diff ? ('<span class="ava-diff-pill ' + (qObj.diff === "سهل" ? "is-easy" : (qObj.diff === "صعب" ? "is-hard" : "is-med")) + '">' + (qObj.diff === "سهل" ? "🟢 " : (qObj.diff === "صعب" ? "🔴 " : "🟡 ")) + esc(qObj.diff) + '</span>') : '')
@@ -23006,7 +23172,7 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
             + '</div>'
             + '<div id="ava-input-area">'
             + '<form class="ava-answer-form" onsubmit="event.preventDefault(); AllVsAllGame.submitAnswer();">'
-            + '<input type="text" id="ava-answer-input" class="ava-answer-input" placeholder="' + (qObj.hint === "رقم" ? "اكتب الرقم هنا..." : "اكتب إجابتك بسرعة...") + '"'
+            + '<input type="text" id="ava-answer-input" class="ava-answer-input" onfocus="AllVsAllGame.pinQuestionTop()" placeholder="' + (qObj.hint === "رقم" ? "اكتب الرقم هنا..." : "اكتب إجابتك بسرعة...") + '"'
             + (qObj.hint === "رقم" ? ' inputmode="numeric"' : '') + ' autocomplete="off" autocorrect="off" spellcheck="false" />'
             + '<button type="submit" class="ava-send-btn">إرسال</button>'
             + '</form>'
@@ -23021,15 +23187,14 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
           if (localSolvedLock && myExisting) {
             renderQuestionLockedUI(myExisting.timeMs || 1000);
           } else {
-            setTimeout(() => {
-              const inp = document.getElementById("ava-answer-input");
-              if (inp) inp.focus();
-            }, 80);
+            setTimeout(focusAnswerInputSafe, 60);
           }
 
           scheduleBotsForQuestion(room, st);
 
           const tick = () => {
+            const sgEl = document.getElementById("screen-game");
+            if (sgEl && !sgEl.classList.contains("active")) { setQuestionCompactMode(false); return; }
             const fillEl = document.getElementById("ava-timer-fill");
             const secEl = document.getElementById("ava-timer-sec");
             const ptsEl = document.getElementById("ava-pts-live");
@@ -23260,6 +23425,7 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
           trackHostIdentity(room);
           const st = room.gameState || { phase: "setup", setupStep: 1 };
           const phase = st.phase || "setup";
+          setQuestionCompactMode(phase === "question");
           const phaseSig = phase + "_" + (st.roundNum || 1) + "_" + (st.qIndex || 0);
           if (lastObservedPhase !== phaseSig) {
             lastObservedPhase = phaseSig;
@@ -23300,6 +23466,7 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
           }
         },
         cleanup: function () {
+          setQuestionCompactMode(false);
           clearTimers();
           hostAdvancingKey = "";
           hostAdvanceLockAt = 0;
@@ -23342,6 +23509,7 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
         pickRandom6Categories: pickRandom6Categories,
         startRound: startRound,
         submitAnswer: submitAnswer,
+        pinQuestionTop: pinQuestionToTop,
         hostNextFromReveal: hostNextFromReveal,
         toggleRevealPause: toggleRevealPause,
         verifyUserAnswer: verifyUserAnswer
