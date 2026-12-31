@@ -12203,6 +12203,99 @@
       border-color: #e11d48;
       color: #9f1239;
     }
+    /* === PLATFORM_V394_AVA_ALTS_FLEX_CATS_GUEST_VIEW === */
+    .ava-alts-box {
+      margin-top: 10px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.24);
+      border: 1px dashed rgba(255, 255, 255, 0.26);
+    }
+    body.theme-light .ava-alts-box {
+      background: rgba(255, 255, 255, 0.78);
+      border: 1px dashed rgba(5, 150, 105, 0.45);
+    }
+    .ava-alts-label {
+      font-size: 0.75rem;
+      font-weight: 800;
+      opacity: 0.92;
+      margin-bottom: 6px;
+    }
+    .ava-alts-list {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+    }
+    .ava-alt-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      background: rgba(255, 255, 255, 0.15);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      color: inherit;
+    }
+    body.theme-light .ava-alt-chip {
+      background: #ecfdf5;
+      border-color: #10b981;
+      color: #065f46;
+    }
+    .ava-alts-empty {
+      margin-top: 8px;
+      font-size: 0.76rem;
+      font-weight: 800;
+      opacity: 0.8;
+    }
+    .ava-readonly-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 900;
+      background: rgba(168, 85, 247, 0.2);
+      border: 1px solid rgba(192, 132, 252, 0.45);
+      color: #e9d5ff;
+      white-space: nowrap;
+    }
+    body.theme-light .ava-readonly-badge {
+      background: #f3e8ff;
+      border-color: #c084fc;
+      color: #6b21a8;
+    }
+    .ava-sec-card.is-readonly,
+    .ava-cat-card.is-readonly {
+      cursor: default;
+      user-select: none;
+    }
+    .ava-guest-rules-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      background: rgba(168, 85, 247, 0.18);
+      border: 1px solid rgba(192, 132, 252, 0.42);
+      color: inherit;
+    }
+    body.theme-light .ava-guest-rules-pill {
+      background: #f3e8ff;
+      border-color: #c084fc;
+      color: #581c87;
+    }
+    .ava-guest-dock-note {
+      text-align: center;
+      font-size: 0.76rem;
+      font-weight: 800;
+      opacity: 0.9;
+      margin-bottom: 6px;
+    }
     /* === EXTRA_STYLES_END === */
 </style>
 </head>
@@ -12421,7 +12514,7 @@
 
     <div class="app-footer">
       <!-- === VERSION_TAG_START === -->
-      <span style="color: #16a34a; font-weight: bold;">الإصدار v3.93</span>
+      <span style="color: #16a34a; font-weight: bold;">الإصدار v3.94</span>
       <!-- === VERSION_TAG_END === -->
     </div>
 
@@ -22034,6 +22127,8 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
         await rtdb.ref("rooms/" + currentRoomCode + "/gameState/playerBadges/" + currentPlayer.id).set({ paletteIdx: nextIdx });
       }
 
+      const MAX_CATS = 30;
+
       async function toggleCategory(cid) {
         if (!currentPlayer.isHost || !latestRoomData) return;
         if (!isCategoryReady(cid)) return;
@@ -22042,21 +22137,30 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
         const idx = cur.indexOf(cid);
         if (idx >= 0) cur.splice(idx, 1);
         else {
-          if (cur.length >= 6) return;
+          if (cur.length >= MAX_CATS) {
+            alert("الحد الأقصى " + MAX_CATS + " فئة في الجولة الواحدة.");
+            return;
+          }
           cur.push(cid);
         }
         await patchGameState({ selectedCats: cur });
       }
 
+      async function clearSelectedCategories() {
+        if (!currentPlayer.isHost || !latestRoomData) return;
+        await patchGameState({ selectedCats: [] });
+      }
+
       async function pickRandom6Categories() {
         if (!currentPlayer.isHost || !latestRoomData) return;
         const st = latestRoomData.gameState || {};
+        const target = Math.max(1, Math.min(MAX_CATS, parseInt(st.targetCats, 10) || 6));
         const secs = getSelectedSections(st);
         let ready = getReadyCatsInSections(secs).map((c) => c.id);
-        if (ready.length < 6) {
+        if (ready.length < target) {
           ready = getAllCategories().filter((c) => isCategoryReady(c.id)).map((c) => c.id);
         }
-        await patchGameState({ selectedCats: shuffleArr(ready).slice(0, 6) });
+        await patchGameState({ selectedCats: shuffleArr(ready).slice(0, Math.min(target, ready.length)) });
       }
 
       function buildRoundQuestions(selectedCats, qPerCat, orderMode, prevUsedMap) {
@@ -22110,13 +22214,17 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
         if (orderMode === "grouped") {
           for (let i = 0; i < perCatBlocks.length; i++) deck = deck.concat(perCatBlocks[i]);
         } else {
-          /* في الوضع المختلط: تُطرح الأسئلة بموجات متدرجة من الأسهل للأصعب مع تنويع الفئات وعدم تكرار نفس الفئة مرتين متتاليتين */
+          /* في الوضع المختلط: موجات متدرجة من الأسهل للأصعب (حتى عند اختيار سؤال واحد لكل فئة مثل 20 فئة × 1 سؤال) مع منع تكرار نفس الفئة مرتين متتاليتين */
+          const dRank = (d) => (d === "سهل" ? 1 : (d === "متوسط" ? 2 : 3));
           for (let slot = 0; slot < qPerCat; slot++) {
             const wave = [];
             for (let i = 0; i < perCatBlocks.length; i++) {
               if (perCatBlocks[i][slot]) wave.push(perCatBlocks[i][slot]);
             }
-            const mixedWave = shuffleArr(wave);
+            const b1 = shuffleArr(wave.filter((q) => dRank(q.diff) === 1));
+            const b2 = shuffleArr(wave.filter((q) => dRank(q.diff) === 2));
+            const b3 = shuffleArr(wave.filter((q) => dRank(q.diff) === 3));
+            const mixedWave = b1.concat(b2, b3);
             if (deck.length > 0 && mixedWave.length > 1 && mixedWave[0].catId === deck[deck.length - 1].catId) {
               const tmp = mixedWave[0]; mixedWave[0] = mixedWave[1]; mixedWave[1] = tmp;
             }
@@ -22130,11 +22238,12 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
         if (!currentPlayer.isHost || !latestRoomData) return;
         const st = latestRoomData.gameState || {};
         const selectedCats = asArray(st.selectedCats).slice();
-        if (selectedCats.length !== 6) {
-          alert("يرجى اختيار 6 فئات لبدء الجولة.");
+        if (selectedCats.length < 1) {
+          alert("يرجى اختيار فئة واحدة على الأقل لبدء الجولة.");
           return;
         }
-        const qPerCat = st.qPerCat || 4;
+        const targetCats = Math.max(1, Math.min(MAX_CATS, parseInt(st.targetCats, 10) || 6));
+        const qPerCat = Math.max(1, Math.min(5, parseInt(st.qPerCat, 10) || 4));
         const timeLimitSec = st.timeLimitSec || 25;
         const orderMode = st.orderMode || "mixed";
         const botCount = typeof st.botCount === "number" ? st.botCount : 0;
@@ -22163,6 +22272,7 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
             roundNum: (st.hasPlayedOnce ? ((st.roundNum || 1) + 1) : (st.roundNum || 1)),
             hasPlayedOnce: true,
             sectionsExplicit: Boolean(st.sectionsExplicit),
+            targetCats: targetCats,
             qPerCat: qPerCat,
             timeLimitSec: timeLimitSec,
             orderMode: orderMode,
@@ -22350,6 +22460,7 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
             lastReveal: {
               qIndex: qIdx,
               answer: qObj ? qObj.a : "",
+              alts: (qObj && Array.isArray(qObj.alts)) ? qObj.alts : [],
               fastestId: fastestId,
               fastestName: fastestP ? fastestP.name : "",
               fastestMs: fastestId ? fastestMs : 0,
@@ -22414,24 +22525,29 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
         const step = Math.max(1, Math.min(4, parseInt(st.setupStep, 10) || 1));
         const stepInfos = {
           1: { title: "تجهيز المتنافسين", desc: "يقوم المضيف الآن بمراجعة المتنافسين في الجلسة وإضافة المنافسين الآليين إن رغب..." },
-          2: { title: "ضبط قواعد الجولة", desc: "يقوم المضيف الآن بتحديد عدد الأسئلة ووقت الإجابة وطريقة ترتيب الأسئلة..." },
+          2: { title: "ضبط قواعد الجولة", desc: "يقوم المضيف الآن بتحديد عدد الفئات والأسئلة ووقت الإجابة وطريقة الترتيب..." },
           3: { title: "اختيار الأقسام الرئيسية", desc: "يقوم المضيف الآن بتحديد الأقسام المعرفية التي ستدور حولها المنافسة..." },
-          4: { title: "اختيار فئات الجولة (6 فئات)", desc: "يقوم المضيف الآن بانتقاء الـ 6 فئات النهائية والاستعداد للانطلاق..." }
+          4: { title: "اختيار فئات الجولة", desc: "يقوم المضيف الآن بانتقاء فئات الجولة والاستعداد للانطلاق..." }
         };
         const info = stepInfos[step] || stepInfos[1];
-        const logoHtml = (typeof window.getGameLogoImgHtml === "function") ? window.getGameLogoImgHtml("all_vs_all", "") : "";
         const myBadge = getPlayerBadge(currentPlayer.id, 0, st);
         const humans = Array.isArray(room.players) ? room.players : [];
         const botCount = typeof st.botCount === "number" ? st.botCount : 0;
+        const targetCats = Math.max(1, Math.min(MAX_CATS, parseInt(st.targetCats, 10) || 6));
+        const qPerCat = Math.max(1, Math.min(5, parseInt(st.qPerCat, 10) || 4));
+        const timeLimitSec = st.timeLimitSec || 25;
+        const rulesSummaryHtml = (step === 2)
+          ? ('<div class="ava-guest-rules-pill">⚙️ القواعد الآن: ' + targetCats + ' فئات × ' + qPerCat + ' = ' + (targetCats * qPerCat) + ' سؤالاً • ' + timeLimitSec + ' ث</div>')
+          : "";
 
         mount.innerHTML = '<div id="ava-root" class="ava-dock-shell ava-fixed-dock">'
           + '<div class="ava-mid-scroll"><div class="ava-mid-inner is-centered"><div class="ava-scroll-pad">'
-          
           + '<div class="ava-wait-banner">'
           + '<div class="ava-wait-step-pill">الخطوة ' + step + ' من 4</div>'
           + '<div class="ava-wait-title">' + info.title + '</div>'
           + '<p class="ava-wait-desc">' + info.desc + '</p>'
           + '<div style="display:flex;flex-direction:column;align-items:center;gap:8px;">'
+          + rulesSummaryHtml
           + '<button type="button" class="ava-player-chip is-me" onclick="AllVsAllGame.cycleMyAvatar()">'
           + '<span class="ava-avatar-dot" style="background:' + myBadge.bg + ';">' + myBadge.emoji + '</span>'
           + '<span>' + esc(currentPlayer.name) + ' • اضغط لتغيير رمزك 🎨</span>'
@@ -22495,10 +22611,12 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
       }
 
       function renderHostStep2Rules(mount, room, st) {
-        const qPerCat = st.qPerCat || 4;
+        const targetCats = Math.max(1, Math.min(MAX_CATS, parseInt(st.targetCats, 10) || 6));
+        const qPerCat = Math.max(1, Math.min(5, parseInt(st.qPerCat, 10) || 4));
         const timeLimitSec = st.timeLimitSec || 25;
         const orderMode = st.orderMode || "mixed";
         const autoNextReveal = Boolean(st.autoNextReveal);
+        const totalEst = qPerCat * targetCats;
 
         const optBtn = (field, val, label, cur) => {
           const valLit = (typeof val === "string") ? ("\'" + val.replace(/'/g, "") + "\'") : String(val);
@@ -22508,13 +22626,23 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
         mount.innerHTML = '<div id="ava-root" class="ava-dock-shell ava-fixed-dock">'
           + '<div class="ava-mid-scroll"><div class="ava-scroll-pad">'
           + '<div class="ava-card">'
-          + '<div class="ava-sec-title"><span>⚙️ قواعد الجولة</span><span class="ava-sub-note">6 فئات × ' + qPerCat + ' أسئلة = ' + (qPerCat * 6) + ' سؤالاً</span></div>'
+          + '<div class="ava-sec-title"><span>⚙️ قواعد الجولة</span><span class="ava-sub-note">' + targetCats + ' فئات × ' + qPerCat + ' = ' + totalEst + ' سؤالاً</span></div>'
 
-          + '<div class="ava-field-label"><span>📝 عدد الأسئلة لكل فئة</span></div>'
+          + '<div class="ava-field-label"><span>🗂️ عدد الفئات للتوزيع العشوائي</span><span class="ava-sub-note">ويدوياً حر حتى ' + MAX_CATS + '</span></div>'
           + '<div class="ava-opt-row">'
-          + optBtn("qPerCat", 3, "3 أسئلة (18)", qPerCat)
-          + optBtn("qPerCat", 4, "4 أسئلة (24)", qPerCat)
-          + optBtn("qPerCat", 5, "5 أسئلة (30)", qPerCat)
+          + optBtn("targetCats", 6, "6 فئات", targetCats)
+          + optBtn("targetCats", 10, "10 فئات", targetCats)
+          + optBtn("targetCats", 15, "15 فئة", targetCats)
+          + optBtn("targetCats", 20, "20 فئة", targetCats)
+          + '</div>'
+
+          + '<div class="ava-field-label"><span>📝 عدد الأسئلة لكل فئة</span><span class="ava-sub-note">المتوقع: ' + totalEst + ' سؤالاً</span></div>'
+          + '<div class="ava-opt-row">'
+          + optBtn("qPerCat", 1, "1", qPerCat)
+          + optBtn("qPerCat", 2, "2", qPerCat)
+          + optBtn("qPerCat", 3, "3", qPerCat)
+          + optBtn("qPerCat", 4, "4", qPerCat)
+          + optBtn("qPerCat", 5, "5", qPerCat)
           + '</div>'
 
           + '<div class="ava-field-label"><span>⏱️ وقت الإجابة لكل سؤال</span></div>'
@@ -22549,48 +22677,66 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
       }
 
       function renderHostStep3Sections(mount, room, st) {
+        const isHost = Boolean(currentPlayer && currentPlayer.isHost);
         const sections = getAllSections();
         const selectedSecs = getSelectedSections(st);
         const readyCount = getReadyCatsInSections(selectedSecs).length;
-        const canNext = readyCount >= 6;
+        const canNext = readyCount >= 1;
 
         const secCardsHtml = sections.map((sec) => {
           const isSel = selectedSecs.indexOf(sec.id) !== -1;
           const catsInSec = getAllCategories().filter((c) => c.secId === sec.id);
           const secQTotal = catsInSec.reduce((acc, c) => acc + getCategoryQuestions(c.id).length, 0);
-          return '<button type="button" class="ava-sec-card' + (isSel ? ' is-selected' : '') + '" onclick="AllVsAllGame.toggleSection(\'' + sec.id + '\')">'
-            + '<div class="ava-sec-card-top">'
+          const innerHtml = '<div class="ava-sec-card-top">'
             + '<span class="ava-sec-card-icon">' + sec.icon + '</span>'
             + '<span class="ava-sec-card-check">' + (isSel ? '✓' : '') + '</span>'
             + '</div>'
             + '<div class="ava-sec-card-name">' + esc(sec.name) + '</div>'
-            + '<div class="ava-sec-card-meta">📚 ' + catsInSec.length + ' فئات • ' + secQTotal + ' سؤال</div>'
-            + '</button>';
+            + '<div class="ava-sec-card-meta">📚 ' + catsInSec.length + ' فئات • ' + secQTotal + ' سؤال</div>';
+          if (isHost) {
+            return '<button type="button" class="ava-sec-card' + (isSel ? ' is-selected' : '') + '" onclick="AllVsAllGame.toggleSection(\'' + sec.id + '\')">' + innerHtml + '</button>';
+          }
+          return '<div class="ava-sec-card is-readonly' + (isSel ? ' is-selected' : '') + '">' + innerHtml + '</div>';
         }).join("");
+
+        const topRightHtml = isHost
+          ? ('<div style="display:flex;gap:6px;">'
+             + '<button type="button" class="ava-btn-mini" onclick="AllVsAllGame.setAllSections(true)">تحديد الكل</button>'
+             + '<button type="button" class="ava-btn-mini" onclick="AllVsAllGame.setAllSections(false)">مسح</button>'
+             + '</div>')
+          : '<span class="ava-readonly-badge">👀 للمشاهدة</span>';
+
+        const subNoteHtml = isHost
+          ? ('الفئات الجاهزة ضمن اختيارك: <strong>' + readyCount + '</strong> (اختر أي عدد حتى ' + MAX_CATS + ' فئة في الخطوة التالية)')
+          : ('وجّه المضيف لاختيار الأقسام • الفئات الجاهزة ضمن اختياره حالياً: <strong>' + readyCount + '</strong>');
+
+        const bottomDockHtml = isHost
+          ? ('<div class="ava-btn-row">'
+             + '<button type="button" class="ava-btn-secondary" onclick="AllVsAllGame.setSetupStep(2)">رجوع</button>'
+             + '<button type="button" class="ava-btn-primary" style="flex:1;"' + (canNext ? '' : ' disabled') + ' onclick="AllVsAllGame.setSetupStep(4)">'
+             + (canNext ? 'التالي: اختيار الفئات ⬅' : '⚠️ اختر قسماً واحداً على الأقل')
+             + '</button>'
+             + '</div>')
+          : ('<div class="ava-guest-dock-note">👀 وضع المشاهدة — المضيف يختار الأقسام الآن (' + selectedSecs.length + ' من ' + sections.length + ')</div>'
+             + renderWaitingProgressBar(3));
 
         mount.innerHTML = '<div id="ava-root" class="ava-dock-shell ava-fixed-dock">'
           + '<div class="ava-mid-scroll"><div class="ava-scroll-pad">'
           + '<div class="ava-card">'
           + '<div class="ava-sec-title">'
           + '<span>📚 الأقسام الرئيسية (' + selectedSecs.length + ' / ' + sections.length + ')</span>'
-          + '<div style="display:flex;gap:6px;">'
-          + '<button type="button" class="ava-btn-mini" onclick="AllVsAllGame.setAllSections(true)">تحديد الكل</button>'
-          + '<button type="button" class="ava-btn-mini" onclick="AllVsAllGame.setAllSections(false)">مسح</button>'
-          + '</div></div>'
-          + '<div class="ava-sub-note" style="margin-bottom:10px;">الفئات الجاهزة ضمن اختيارك: <strong>' + readyCount + '</strong> (يلزم 6 فئات جاهزة على الأقل)</div>'
+          + topRightHtml
+          + '</div>'
+          + '<div class="ava-sub-note" style="margin-bottom:10px;">' + subNoteHtml + '</div>'
           + '<div class="ava-sec-grid">' + secCardsHtml + '</div>'
           + '</div>'
           + '</div></div>'
-          + '<div class="ava-fixed-bottom-dock"><div class="ava-bottom-dock-inner"><div class="ava-btn-row">'
-          + '<button type="button" class="ava-btn-secondary" onclick="AllVsAllGame.setSetupStep(2)">رجوع</button>'
-          + '<button type="button" class="ava-btn-primary" style="flex:1;"' + (canNext ? '' : ' disabled') + ' onclick="AllVsAllGame.setSetupStep(4)">'
-          + (canNext ? 'التالي: اختيار الفئات ⬅' : '⚠️ اختر أقساماً تحوي 6 فئات جاهزة على الأقل')
-          + '</button>'
-          + '</div></div></div>'
+          + '<div class="ava-fixed-bottom-dock"><div class="ava-bottom-dock-inner">' + bottomDockHtml + '</div></div>'
           + '</div>';
       }
 
-      function buildCatCardsHtml(selectedSecs, selectedCats) {
+      function buildCatCardsHtml(selectedSecs, selectedCats, isHostArg) {
+        const isHost = (typeof isHostArg === "boolean") ? isHostArg : Boolean(currentPlayer && currentPlayer.isHost);
         const cats = getAllCategories();
         const q = normalizeAnswer(uiSearchQuery);
         let filtered = cats.filter((c) => {
@@ -22617,43 +22763,70 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
           const qCount = getCategoryQuestions(c.id).length;
           const qCountLabel = (qCount === 1) ? "سؤال واحد" : (qCount === 2 ? "سؤالان" : (qCount <= 10 ? (qCount + " أسئلة") : (qCount + " سؤالاً")));
           const badgeTxt = !ready ? "قريباً" : (c.id === "cat_61" ? "∞ متجددة" : qCountLabel);
-          const cls = "ava-cat-card" + (isSel ? " is-selected" : "") + (!ready ? " is-soon" : "");
-          return '<button type="button" class="' + cls + '"'
-            + (ready ? (' onclick="AllVsAllGame.toggleCategory(\'' + c.id + '\')"') : ' disabled') + '>'
-            + '<div class="ava-cat-name">' + (isSel ? '✅ ' : '') + esc(c.name) + '</div>'
+          const innerHtml = '<div class="ava-cat-name">' + (isSel ? '✅ ' : '') + esc(c.name) + '</div>'
             + '<div class="ava-cat-meta">'
             + '<span>#' + c.num + '</span>'
             + '<span class="ava-cat-pill' + (!ready ? ' is-soon' : '') + '">' + badgeTxt + '</span>'
-            + '</div></button>';
+            + '</div>';
+          if (isHost) {
+            const cls = "ava-cat-card" + (isSel ? " is-selected" : "") + (!ready ? " is-soon" : "");
+            return '<button type="button" class="' + cls + '"'
+              + (ready ? (' onclick="AllVsAllGame.toggleCategory(\'' + c.id + '\')"') : ' disabled') + '>'
+              + innerHtml + '</button>';
+          }
+          const cls = "ava-cat-card is-readonly" + (isSel ? " is-selected" : "") + (!ready ? " is-soon" : "");
+          return '<div class="' + cls + '">' + innerHtml + '</div>';
         }).join("");
       }
 
-      function updateHostStep4Basket(selectedCats) {
+      function updateHostStep4Basket(selectedCats, st, isHostArg) {
         const dock = document.getElementById("ava-step4-dock");
         if (!dock) return;
+        const isHost = (typeof isHostArg === "boolean") ? isHostArg : Boolean(currentPlayer && currentPlayer.isHost);
+        const curSt = st || (latestRoomData && latestRoomData.gameState) || {};
+        const qPerCat = Math.max(1, Math.min(5, parseInt(curSt.qPerCat, 10) || 4));
+        const target = Math.max(1, Math.min(MAX_CATS, parseInt(curSt.targetCats, 10) || 6));
         const count = selectedCats.length;
+        const totalQ = count * qPerCat;
+        const catLbl = count === 1 ? "فئة واحدة" : (count === 2 ? "فئتان" : (count <= 10 ? (count + " فئات") : (count + " فئة")));
+
         const chipsHtml = count === 0
-          ? '<span class="ava-sub-note">اختر 6 فئات جاهزة أو اضغط «🎲 عشوائي 6» للاختيار التلقائي.</span>'
+          ? ('<span class="ava-sub-note">' + (isHost ? ('اختر أي عدد حتى ' + MAX_CATS + ' فئة أو اضغط «🎲 عشوائي ' + target + '».') : 'لم يختر المضيف أي فئة بعد — يمكنك التصفح والبحث واقتراح فئات له!') + '</span>')
           : selectedCats.map((cid) => {
             const c = getCategoryById(cid);
             return '<span class="ava-basket-chip"><span>' + esc(c ? c.name : cid) + '</span>'
-              + '<button type="button" class="ava-basket-rm" onclick="AllVsAllGame.toggleCategory(\'' + cid + '\')">×</button></span>';
+              + (isHost ? ('<button type="button" class="ava-basket-rm" onclick="AllVsAllGame.toggleCategory(\'' + cid + '\')">×</button>') : '')
+              + '</span>';
           }).join("");
 
-        dock.innerHTML = '<div class="ava-basket-head">'
-          + '<span>🧺 سلّة الجولة: <span class="ava-basket-count">تم اختيار ' + count + ' من 6</span></span>'
-          + '<span class="ava-sub-note">' + (count === 6 ? '✅ جاهز للبدء!' : ('متبقي ' + (6 - count))) + '</span>'
-          + '</div>'
-          + '<div class="ava-basket-chips">' + chipsHtml + '</div>'
-          + '<div class="ava-btn-row">'
-          + '<button type="button" class="ava-btn-secondary" onclick="AllVsAllGame.setSetupStep(3)">رجوع</button>'
-          + '<button type="button" class="ava-random-btn" style="padding:12px 13px;border-radius:14px;" onclick="AllVsAllGame.pickRandom6Categories()">🎲 عشوائي</button>'
-          + '<button type="button" class="ava-btn-primary" style="flex:1;"' + (count === 6 ? '' : ' disabled') + ' onclick="AllVsAllGame.startRound(false)">🚀 ابدأ اللعب</button>'
-          + '</div>';
+        if (isHost) {
+          dock.innerHTML = '<div class="ava-basket-head">'
+            + '<span>🧺 سلّة الجولة: <span class="ava-basket-count">' + (count > 0 ? (catLbl + ' • ' + totalQ + ' سؤالاً') : 'لم يتم الاختيار') + '</span></span>'
+            + (count > 0
+              ? '<button type="button" class="ava-btn-mini" onclick="AllVsAllGame.clearSelectedCategories()">مسح</button>'
+              : ('<span class="ava-sub-note">1 إلى ' + MAX_CATS + ' فئة</span>'))
+            + '</div>'
+            + '<div class="ava-basket-chips">' + chipsHtml + '</div>'
+            + '<div class="ava-btn-row">'
+            + '<button type="button" class="ava-btn-secondary" onclick="AllVsAllGame.setSetupStep(3)">رجوع</button>'
+            + '<button type="button" class="ava-random-btn" style="padding:12px 13px;border-radius:14px;" onclick="AllVsAllGame.pickRandom6Categories()">🎲 عشوائي ' + target + '</button>'
+            + '<button type="button" class="ava-btn-primary" style="flex:1;"' + (count >= 1 ? '' : ' disabled') + ' onclick="AllVsAllGame.startRound(false)">🚀 ابدأ اللعب</button>'
+            + '</div>';
+        } else {
+          dock.innerHTML = '<div class="ava-basket-head">'
+            + '<span>🧺 اختار المضيف: <span class="ava-basket-count">' + (count > 0 ? (catLbl + ' • ' + totalQ + ' سؤالاً') : 'لا شيء بعد') + '</span></span>'
+            + '<span class="ava-readonly-badge">👀 للمشاهدة</span>'
+            + '</div>'
+            + '<div class="ava-basket-chips">' + chipsHtml + '</div>'
+            + renderWaitingProgressBar(4);
+        }
       }
 
       function renderHostStep4Categories(mount, room, st) {
+        const isHost = Boolean(currentPlayer && currentPlayer.isHost);
+        const roleKey = isHost ? "H" : "G";
         const selectedSecs = getSelectedSections(st);
+        const secsKey = selectedSecs.join(",");
         const selectedCats = asArray(st.selectedCats);
         const chosenSecObjs = getAllSections().filter((s) => selectedSecs.indexOf(s.id) !== -1);
 
@@ -22662,9 +22835,10 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
         }
 
         const existingGrid = document.getElementById("ava-cat-grid");
-        if (existingGrid && document.getElementById("ava-step4-root")) {
-          existingGrid.innerHTML = buildCatCardsHtml(selectedSecs, selectedCats);
-          updateHostStep4Basket(selectedCats);
+        const existingRoot = document.getElementById("ava-step4-root");
+        if (existingGrid && existingRoot && existingRoot.getAttribute("data-role") === roleKey && existingRoot.getAttribute("data-secs") === secsKey) {
+          existingGrid.innerHTML = buildCatCardsHtml(selectedSecs, selectedCats, isHost);
+          updateHostStep4Basket(selectedCats, st, isHost);
           return;
         }
 
@@ -22674,19 +22848,23 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
             + sec.icon + ' ' + esc(sec.name) + '</button>'
           )).join("");
 
+        const titleHtml = isHost
+          ? ('<span>🗂️ اختيار الفئات (حتى ' + MAX_CATS + ' فئة)</span><span class="ava-sub-note">اختيار حر • فئة فأكثر</span>')
+          : '<span>🗂️ فئات الجولة (للمشاهدة)</span><span class="ava-readonly-badge">👀 وجّه المضيف</span>';
+
         mount.innerHTML = '<div id="ava-root" class="ava-dock-shell ava-fixed-dock">'
-          + '<div class="ava-mid-scroll"><div class="ava-scroll-pad" id="ava-step4-root">'
-          + '<div class="ava-sec-title"><span>🗂️ اختيار الفئات (6 فئات)</span><span class="ava-sub-note">من الأقسام المختارة</span></div>'
+          + '<div class="ava-mid-scroll"><div class="ava-scroll-pad" id="ava-step4-root" data-role="' + roleKey + '" data-secs="' + esc(secsKey) + '">'
+          + '<div class="ava-sec-title">' + titleHtml + '</div>'
           + '<div class="ava-sec-tabs" id="ava-sec-tabs">' + tabsHtml + '</div>'
           + '<div class="ava-cat-toolbar">'
           + '<input type="text" id="ava-cat-search" class="ava-search-input" placeholder="🔍 ابحث باسم الفئة..." value="' + esc(uiSearchQuery) + '" oninput="AllVsAllGame.onSearchInput(this.value)" />'
           + '</div>'
-          + '<div class="ava-cat-grid" id="ava-cat-grid">' + buildCatCardsHtml(selectedSecs, selectedCats) + '</div>'
+          + '<div class="ava-cat-grid" id="ava-cat-grid">' + buildCatCardsHtml(selectedSecs, selectedCats, isHost) + '</div>'
           + '</div></div>'
           + '<div class="ava-fixed-bottom-dock"><div class="ava-bottom-dock-inner" id="ava-step4-dock"></div></div>'
           + '</div>';
 
-        updateHostStep4Basket(selectedCats);
+        updateHostStep4Basket(selectedCats, st, isHost);
       }
 
       /* =====================================================================
@@ -22928,12 +23106,30 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
               + '</div></div>';
           }).join("");
 
+          const qObjCur = asArray(st.questions)[qIdx] || null;
+          const rawAlts = asArray((rev.alts && rev.alts.length) ? rev.alts : (qObjCur ? qObjCur.alts : []));
+          const cleanAlts = [];
+          const mainAnsTrim = String(rev.answer || "").trim();
+          for (let ai = 0; ai < rawAlts.length; ai++) {
+            const av = String(rawAlts[ai] || "").trim();
+            if (av && av !== "-" && av !== "—" && av !== "–" && av !== mainAnsTrim && cleanAlts.indexOf(av) === -1) {
+              cleanAlts.push(av);
+            }
+          }
+          const altsHtml = cleanAlts.length > 0
+            ? ('<div class="ava-alts-box">'
+               + '<div class="ava-alts-label">✅ الإجابات البديلة المقبولة (' + cleanAlts.length + '):</div>'
+               + '<div class="ava-alts-list">' + cleanAlts.map((a) => '<span class="ava-alt-chip">' + esc(a) + '</span>').join("") + '</div>'
+               + '</div>')
+            : '<div class="ava-alts-empty">لا توجد بدائل</div>';
+
           mount.innerHTML = '<div id="ava-root" class="ava-dock-shell ava-fixed-dock">'
             + '<div class="ava-mid-scroll"><div class="ava-scroll-pad">'
             + '<div class="ava-card">'
             + '<div class="ava-correct-banner">'
             + '<div style="font-size:0.8rem;font-weight:900;">الإجابة الصحيحة (سؤال ' + (qIdx + 1) + ' من ' + total + ')</div>'
             + '<div style="font-size:1.35rem;font-weight:900;margin-top:4px;">' + esc(rev.answer || "—") + '</div>'
+            + altsHtml
             + (rev.fastestName
               ? ('<div class="ava-fastest-pill">⚡ الأسرع: ' + esc(rev.fastestName) + ' (' + ((rev.fastestMs || 0) / 1000).toFixed(1) + ' ث • +100)</div>')
               : '<div style="font-size:0.8rem;margin-top:6px;font-weight:800;">لم يُجب أحد إجابة صحيحة في هذا السؤال</div>')
@@ -23075,16 +23271,16 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
             clearTimers(); lastRenderedPhaseKey = ""; localQKey = "";
             const effectiveStep = (phase === "categories") ? 4 : Math.max(1, Math.min(4, parseInt(st.setupStep, 10) || 1));
             const pSig = (Array.isArray(room.players) ? room.players : []).map((p) => p.id + ":" + p.name).join("|");
-            const setupSig = [String((currentPlayer && currentPlayer.id) || ""), currentPlayer && currentPlayer.isHost ? "H" : "G", effectiveStep, pSig, JSON.stringify(st.playerBadges || {}), typeof st.botCount === "number" ? st.botCount : 0, st.qPerCat || 4, st.timeLimitSec || 25, st.orderMode || "mixed", st.autoNextReveal ? "1" : "0", st.sectionsExplicit ? "E" : "D", asArray(st.selectedSections).join(","), asArray(st.selectedCats).join(",")].join("#");
+            const setupSig = [String((currentPlayer && currentPlayer.id) || ""), currentPlayer && currentPlayer.isHost ? "H" : "G", effectiveStep, pSig, JSON.stringify(st.playerBadges || {}), typeof st.botCount === "number" ? st.botCount : 0, parseInt(st.targetCats, 10) || 6, st.qPerCat || 4, st.timeLimitSec || 25, st.orderMode || "mixed", st.autoNextReveal ? "1" : "0", st.sectionsExplicit ? "E" : "D", asArray(st.selectedSections).join(","), asArray(st.selectedCats).join(",")].join("#");
             if (lastSetupSig === setupSig && mount.querySelector("#ava-root")) return;
             const prevMid = mount.querySelector(".ava-mid-scroll");
             const savedScroll = (lastSetupStepRendered === effectiveStep && prevMid) ? prevMid.scrollTop : 0;
             lastSetupSig = setupSig; lastSetupStepRendered = effectiveStep;
-            if (!currentPlayer.isHost) renderGuestWaitingSetup(mount, room, Object.assign({}, st, { setupStep: effectiveStep }));
+            if (effectiveStep === 3) renderHostStep3Sections(mount, room, st);
+            else if (effectiveStep === 4) renderHostStep4Categories(mount, room, st);
+            else if (!currentPlayer.isHost) renderGuestWaitingSetup(mount, room, Object.assign({}, st, { setupStep: effectiveStep }));
             else if (effectiveStep === 1) renderHostStep1Competitors(mount, room, st);
-            else if (effectiveStep === 2) renderHostStep2Rules(mount, room, st);
-            else if (effectiveStep === 3) renderHostStep3Sections(mount, room, st);
-            else renderHostStep4Categories(mount, room, st);
+            else renderHostStep2Rules(mount, room, st);
             if (savedScroll > 0) { const nextMid = mount.querySelector(".ava-mid-scroll"); if (nextMid) nextMid.scrollTop = savedScroll; }
           } else {
             lastSetupSig = ""; lastSetupStepRendered = 0;
@@ -23125,7 +23321,7 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
               tabs[i].classList.toggle("is-active", key === uiSectionFilter);
             }
             const grid = document.getElementById("ava-cat-grid");
-            if (grid) grid.innerHTML = buildCatCardsHtml(selectedSecs, st.selectedCats || []);
+            if (grid) grid.innerHTML = buildCatCardsHtml(selectedSecs, asArray(st.selectedCats), Boolean(currentPlayer && currentPlayer.isHost));
           }
         },
         onSearchInput: function (val) {
@@ -23133,7 +23329,7 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
           if (latestRoomData) {
             const st = latestRoomData.gameState || {};
             const grid = document.getElementById("ava-cat-grid");
-            if (grid) grid.innerHTML = buildCatCardsHtml(getSelectedSections(st), st.selectedCats || []);
+            if (grid) grid.innerHTML = buildCatCardsHtml(getSelectedSections(st), asArray(st.selectedCats), Boolean(currentPlayer && currentPlayer.isHost));
           }
         },
         setSetting: setSetting,
@@ -23142,6 +23338,7 @@ buildRefereePlayersCardsHtml(room, state, showActionControls) {
         setAllSections: setAllSections,
         cycleMyAvatar: cycleMyAvatar,
         toggleCategory: toggleCategory,
+        clearSelectedCategories: clearSelectedCategories,
         pickRandom6Categories: pickRandom6Categories,
         startRound: startRound,
         submitAnswer: submitAnswer,
